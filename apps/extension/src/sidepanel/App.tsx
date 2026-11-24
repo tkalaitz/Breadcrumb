@@ -417,7 +417,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="sp">
       <header className="sp-header">
-        <Logo height={24} />
+        <Logo height={18} />
         <span className="sp-header-end">
           <InfoTip label="Privacy" tip={PRIVACY} />
         </span>
