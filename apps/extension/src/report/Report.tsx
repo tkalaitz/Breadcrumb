@@ -1,0 +1,356 @@
+import type { Analysis, PasteEntry } from "@breadcrumb/analytics";
+import { paragraphNumber } from "@breadcrumb/analytics";
+import type { Perspective } from "@breadcrumb/gdocs";
+import {
+  ANNOTATION_KIND_INFO,
+  describeProcess,
+  DraftGrowth,
+  formatDateTime,
+  formatDay,
+  formatDuration,
+  formatNumber,
+  formatTime,
+  GROUP_ORDER,
+  groupOf,
+  Logo,
+  passageLine,
+  passageMap,
+  passageTrait,
+  percent,
+  plural,
+  SOURCE_INFO,
+  SOURCE_ORDER,
+  WritingDays,
+  type SourceKey,
+} from "@breadcrumb/ui";
+
+export interface ReportData {
+  title: string;
+  /** The Docs tab's title, when the Doc has more than one. */
+  tabTitle: string | null;
+  perspective: Perspective;
+  /** Revisions read from Google Docs. */
+  revisions: number;
+  analysis: Analysis;
+  /** Accounts that edited this tab, largest share first, when more than one did. */
+  contributors: { label: string; share: number }[];
+  /** Pastes Breadcrumb recorded on this computer (writer's view only). */
+  livePastes: number;
+  generatedAt: number;
+}
+
+const LEDGER_KIND: Record<PasteEntry["src"], string> = {
+  "paste-external": "Pasted from elsewhere",
+  "paste-internal": "Moved within draft",
+  block: "Added in one block",
+};
+
+const share = (s: number) => (s < 0.01 ? "under 1%" : `${Math.round(s * 100)}%`);
+
+/**
+ * The whole process on paper: the summary and its figures, the questions, who wrote it, where the text came from,
+ * every paragraph, paste and session, the two charts, and how to read it all. Facts and questions, never a verdict.
+ */
+export function Report({ data }: { data: ReportData }) {
+  const { analysis: a, perspective } = data;
+  const reviewer = perspective === "reviewer";
+  const { pacing, rhythm, composition, ledger, prompts, text } = a;
+  const summary = describeProcess(a);
+  const map = passageMap(a);
+  const sections = map.kind === "sections";
+  const total = composition.total;
+
+  const sources = SOURCE_ORDER.map((key) => ({
+    key,
+    chars: key === "annotated" ? composition.annotated : (composition.bySource[key as Exclude<SourceKey, "annotated">] ?? 0),
+  })).filter((s) => s.chars > 0);
+  const groups = GROUP_ORDER.map((key) => ({ key, chars: sources.filter((s) => groupOf(s.key) === key).reduce((n, s) => n + s.chars, 0) })).filter(
+    (g) => g.chars > 0,
+  );
+
+  return (
+    <article className="report-page">
+      <header className="report-head">
+        <Logo height={20} />
+        <span>Writing process report</span>
+      </header>
+
+      <section className="report-title">
+        <h1>{data.title || "Untitled document"}</h1>
+        <p className="report-meta">
+          {data.tabTitle && <>Docs tab: {data.tabTitle} · </>}
+          {reviewer ? "Reviewer's view" : "Writer's view"} · Prepared {formatDateTime(data.generatedAt)}
+          <br />
+          From the Doc's edit history in Google Docs: {plural(data.revisions, "edit")}.
+        </p>
+      </section>
+
+      <section>
+        <h2>Summary</h2>
+        <p className="report-summary">{summary.join(" ")}</p>
+        <dl className="report-figures">
+          <div>
+            <dt>Words</dt>
+            <dd>{formatNumber(a.text.trim() ? a.text.trim().split(/\s+/).length : 0)}</dd>
+          </div>
+          <div>
+            <dt>Sessions</dt>
+            <dd>{pacing.sessions.length}</dd>
+          </div>
+          <div>
+            <dt>Days with writing</dt>
+            <dd>{pacing.days.length}</dd>
+          </div>
+          <div>
+            <dt>Active time</dt>
+            <dd>{formatDuration(pacing.totalActiveMs)}</dd>
+          </div>
+          <div>
+            <dt>Revision</dt>
+            <dd>
+              {Math.round(rhythm.deletionRatio * 100)} <span>deleted per 100 added</span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section>
+        <h2>{reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}</h2>
+        {prompts.length ? (
+          <ol className="report-questions">
+            {prompts.map((p) => (
+              <li key={p.id}>
+                <span className="report-where">
+                  {p.anchor.type === "text" ? `Paragraph ${paragraphNumber(text, p.anchor.from)}` : "The whole Doc"}
+                </span>
+                {p.message}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p>No questions to review.</p>
+        )}
+        <p className="report-note">
+          {reviewer
+            ? "These questions are not findings. At these places, it is better to ask the writer than to guess."
+            : "These questions are not problems. At these places, a short comment helps your reviewer."}
+        </p>
+      </section>
+
+      {data.contributors.length > 1 && (
+        <section>
+          <h2>Who wrote this</h2>
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th className="num">Share of added text</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.contributors.map((c) => (
+                <tr key={c.label}>
+                  <td>{c.label}</td>
+                  <td className="num">{share(c.share)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="report-note">The figures in this report include the edits from all accounts.</p>
+        </section>
+      )}
+
+      <section className="report-keep">
+        <h2>Text sources</h2>
+        <div className="composition-bar" aria-hidden="true">
+          {groups.map((g) => (
+            <span key={g.key} className={`seg-${g.key}`} style={{ flexGrow: g.chars }} />
+          ))}
+        </div>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th className="num">Share of the text</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sources.map((s) => (
+              <tr key={s.key}>
+                <td>
+                  <i className={`swatch seg-${groupOf(s.key)}`} aria-hidden="true" /> {SOURCE_INFO[s.key].label}
+                </td>
+                <td className="num">{percent(s.chars, total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>{sections ? "Sections" : "Paragraphs"}</h2>
+        <table className="report-table report-passages">
+          <thead>
+            <tr>
+              <th>{sections ? "Section" : "¶"}</th>
+              <th>Main source</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {map.passages.map((p) => {
+              const trait = passageTrait(p);
+              return (
+                <tr key={p.id}>
+                  <td>
+                    {p.number !== null && <span className="report-number">¶{p.number} </span>}
+                    <span className="report-quote">{excerptOf(p.title, 90)}</span>
+                  </td>
+                  <td className="report-nowrap">
+                    {trait && (
+                      <>
+                        <i className={`swatch seg-${trait.group}`} aria-hidden="true" /> {trait.label}
+                        {trait.share < 0.95 && ` ${Math.round(trait.share * 100)}%`}
+                      </>
+                    )}
+                  </td>
+                  <td>{passageLine(p)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Pastes and large additions</h2>
+        {ledger.length ? (
+          <table className="report-table">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>What</th>
+                <th className="num">Words</th>
+                <th className="num">Kept</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.map((e) => (
+                <tr key={e.seq}>
+                  <td className="report-nowrap">
+                    {formatDay(e.t)}
+                    <br />
+                    {formatTime(e.t)}
+                    <br />
+                    <span className="report-muted">{LEDGER_KIND[e.src]}</span>
+                  </td>
+                  <td>
+                    <span className="report-quote">{quoted(e.excerpt)}</span>
+                    {e.annotation && (
+                      <span className="report-comment">
+                        Comment: {ANNOTATION_KIND_INFO[e.annotation.kind].label}
+                        {e.annotation.citation && ` · ${e.annotation.citation}`}
+                        {e.annotation.note && ` · ${e.annotation.note}`}
+                      </span>
+                    )}
+                  </td>
+                  <td className="num">{formatNumber(e.words)}</td>
+                  <td className="num">{percent(e.surviving, e.chars)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p>Nothing was pasted or added in large blocks.</p>
+        )}
+      </section>
+
+      <section>
+        <h2>Writing by day</h2>
+        <div className="report-keep">
+          <WritingDays sessions={pacing.sessions} />
+        </div>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>When</th>
+              <th className="num">Active</th>
+              <th className="num">Added</th>
+              <th className="num">Deleted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pacing.sessions.map((s) => (
+              <tr key={s.index}>
+                <td>{s.index + 1}</td>
+                <td>
+                  {formatDay(s.start)}, {formatTime(s.start)}–{formatTime(s.end)}
+                </td>
+                <td className="num">{s.elided ? "private" : formatDuration(s.activeMs ?? 0)}</td>
+                <td className="num">+{formatNumber(s.added)}</td>
+                <td className="num">−{formatNumber(s.deleted)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="report-keep">
+        <h2>How the draft grew</h2>
+        <DraftGrowth analysis={a} reviewer={reviewer} />
+      </section>
+
+      <section className="report-reading">
+        <h2>How to read this report</h2>
+        <p>
+          Breadcrumb reads the Doc's edit history from Google Docs. The history records what changed and when. It does not record
+          where text came from, so Breadcrumb names a source only when the history or this computer shows it.
+          {reviewer
+            ? " This history came from Google's servers, not from the writer's computer."
+            : data.livePastes > 0
+              ? ` Breadcrumb recorded ${plural(data.livePastes, "paste")} on the writer's computer. A reviewer's copy of this report shows that text as “Added in one block”.`
+              : ""}
+        </p>
+        <dl className="report-terms">
+          {sources.map((s) => (
+            <div key={s.key}>
+              <dt>{SOURCE_INFO[s.key].label}</dt>
+              <dd>{SOURCE_INFO[s.key].hint}</dd>
+            </div>
+          ))}
+          <div>
+            <dt>Session</dt>
+            <dd>A new session starts after a break of 10 minutes or more.</dd>
+          </div>
+          <div>
+            <dt>Active time</dt>
+            <dd>The time spent writing. Breadcrumb does not count pauses of 2 minutes or more.</dd>
+          </div>
+          <div>
+            <dt>Revision</dt>
+            <dd>The number of characters deleted for each 100 characters added.</dd>
+          </div>
+          <div>
+            <dt>Kept</dt>
+            <dd>The percentage of a pasted or added passage that is still in the text.</dd>
+          </div>
+        </dl>
+        <p className="report-note">
+          These figures describe how the text was entered, not whose ideas it holds. A large block can be a paste, voice typing, an
+          accepted suggestion or text written in a different app. Breadcrumb raises questions, not findings.
+        </p>
+      </section>
+    </article>
+  );
+}
+
+/** Wraps an excerpt in quotation marks, unless it already starts with one (a pasted quotation, say). */
+function quoted(text: string): string {
+  return /^[“"‘']/.test(text) ? text : `“${text}”`;
+}
+
+function excerptOf(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
+}

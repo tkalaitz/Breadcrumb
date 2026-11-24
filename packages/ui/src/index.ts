@@ -6,3 +6,5 @@ export * from "./ProcessPanel";
 export * from "./Logo";
 export * from "./Tooltip";
 export * from "./summary";
+export * from "./WritingDays";
+export * from "./DraftGrowth";

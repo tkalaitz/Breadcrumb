@@ -13,6 +13,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         sidepanel: resolve(import.meta.dirname, "sidepanel.html"),
+        report: resolve(import.meta.dirname, "report.html"),
         background: resolve(import.meta.dirname, "src/background.ts"),
       },
       output: {

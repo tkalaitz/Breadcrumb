@@ -162,7 +162,7 @@ function Ledger({
                     ) : (
                       onAnnotate && (
                         <button type="button" className="link-button" onClick={() => onAnnotate(e.seq)}>
-                          Add context
+                          Add comment
                         </button>
                       )
                     )}
@@ -199,7 +199,7 @@ function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit
   );
   return onEdit ? (
     // The name says what the button does and keeps the visible text (WCAG 2.5.3).
-    <button type="button" className="annotation-chip" onClick={onEdit} aria-label={`Edit context: ${text}`}>
+    <button type="button" className="annotation-chip" onClick={onEdit} aria-label={`Edit comment: ${text}`}>
       {content}
     </button>
   ) : (
@@ -238,7 +238,7 @@ function PassageCard({ analysis, locate }: { analysis: Analysis; locate: LocateP
   const shown = expanded ? map.passages : map.passages.slice(0, PASSAGE_PREVIEW);
   const total = analysis.text.length;
   return (
-    <div className="card">
+    <div className="card" data-tour="paragraphs">
       <TipHeading
         className="card-title"
         label={sections ? "About sections" : "About paragraphs"}
@@ -340,18 +340,20 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
   return (
     <section className="panel" aria-labelledby="process-title">
       {heading}
-      <p className="summary">{describeProcess(analysis).join(" ")}</p>
+      <p className="summary" data-tour="summary">
+        {describeProcess(analysis).join(" ")}
+      </p>
       {children}
 
       {prompts.length > 0 && (
-        <div className="card">
+        <div className="card" data-tour="questions">
           <TipHeading
             className="card-title"
             label="About these questions"
             tip={
               reviewer
                 ? ["These questions are not findings.", "At these places, it is better to ask the writer than to guess."]
-                : ["These questions are not problems.", "At these places, a sentence of context helps your reviewer."]
+                : ["These questions are not problems.", "At these places, a short comment helps your reviewer."]
             }
           >
             {reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}
@@ -366,7 +368,7 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
                   </Locatable>
                   {pasteSeq !== null && onAnnotate && (
                     <button type="button" className="button button-small" onClick={() => onAnnotate(pasteTarget(pasteSeq))}>
-                      Add context
+                      Add comment
                     </button>
                   )}
                 </li>
@@ -378,7 +380,7 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
 
       <PassageCard analysis={analysis} locate={locate} />
 
-      <div className="card">
+      <div className="card" data-tour="sources">
         <h3 className="card-title">Text sources</h3>
         <div className="composition-bar" aria-hidden="true">
           {groups.map((g) => (
@@ -444,8 +446,8 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
                   <AnnotationChip annotation={existing} onEdit={onAnnotate && (() => onAnnotate(target))} />
                 ) : (
                   onAnnotate && (
-                    <button type="button" className="link-button" onClick={() => onAnnotate(target)} aria-label={`Add context for session ${s.index + 1}`}>
-                      Add context
+                    <button type="button" className="link-button" onClick={() => onAnnotate(target)} aria-label={`Add comment for session ${s.index + 1}`}>
+                      Add comment
                     </button>
                   )
                 )}

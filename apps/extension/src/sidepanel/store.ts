@@ -51,3 +51,20 @@ export async function saveViewAs(docId: string, tab: string, value: Perspective 
     /* the choice lasts for this visit only */
   }
 }
+
+/** Whether this browser has seen the tour for a view. Once per view, so a reviewer who also writes sees both. */
+export async function loadTourSeen(perspective: Perspective): Promise<boolean> {
+  try {
+    return (await get<boolean>(`tour:${perspective}`, db())) ?? false;
+  } catch {
+    return true; // storage is blocked: don't show the tour on every visit
+  }
+}
+
+export async function saveTourSeen(perspective: Perspective): Promise<void> {
+  try {
+    await set(`tour:${perspective}`, true, db());
+  } catch {
+    /* the tour shows again next time */
+  }
+}

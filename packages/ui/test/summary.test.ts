@@ -45,7 +45,7 @@ describe("the summary", () => {
   it("accounts for the rest of the text when little was typed, as shares of the whole", () => {
     const s = describeProcess(samples["dictation-user"]!, fmt);
     expect(s).toContain("31% of the text was typed in this Doc.");
-    expect(s).toContain("51% has context from the writer and 18% was entered all at once.");
+    expect(s).toContain("51% has a comment from the writer and 18% was entered all at once.");
   });
 
   it("says one session plainly", () => {

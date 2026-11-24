@@ -19,7 +19,7 @@ export const SOURCE_INFO: Record<SourceKey, { label: string; hint: string }> = {
   },
   "paste-internal": { label: "Moved within draft", hint: "Text copied from one part of this draft and pasted into a different part." },
   "paste-external": { label: "Pasted from elsewhere", hint: "Text pasted or dragged into this draft from a different document or app." },
-  annotated: { label: "Context added", hint: "Text with context from the writer, for example a quotation or text from an assistive tool." },
+  annotated: { label: "Commented", hint: "Text the writer commented on, for example a quotation or text from an assistive tool." },
   undo: { label: "Undo", hint: "Text restored by undo." },
   redo: { label: "Redo", hint: "Text restored by redo." },
   private: { label: "Private session", hint: "Text from a session that the writer kept private." },

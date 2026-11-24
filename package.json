@@ -12,6 +12,7 @@
     "typecheck": "tsc -p .",
     "seed": "tsx scripts/seed.ts",
     "dev": "npm run dev -w @breadcrumb/extension",
+    "dev:chrome": "npm run dev:chrome -w @breadcrumb/extension",
     "build": "npm run build -w @breadcrumb/extension"
   },
   "devDependencies": {

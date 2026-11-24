@@ -16,6 +16,13 @@
 }
 .sp-header-end {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sp-header .button:disabled {
+  color: var(--text-disabled);
+  cursor: default;
 }
 .sp-main {
   display: grid;
@@ -194,5 +201,182 @@
 @keyframes sp-link-in {
   from {
     transform: translateY(-0.75px) scaleX(0);
+  }
+}
+
+/* ---------- the header's tour button ---------- */
+.sp-help {
+  cursor: pointer;
+}
+.sp-help:disabled {
+  color: var(--text-disabled);
+  background: none;
+  cursor: default;
+}
+.sp-tour-target {
+  display: inline-flex;
+}
+
+/*
+ * ---------- the first-run tour ----------
+ * A cut-out spotlight on one part of the panel and a card beside it. The spotlight's huge shadow is the dimmed
+ * panel; the scrim under it only catches clicks so that nothing behind the tour reacts.
+ */
+.tour {
+  --tour-dim: rgba(10, 10, 10, 0.46);
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+}
+@media (prefers-color-scheme: dark) {
+  .tour {
+    --tour-dim: rgba(0, 0, 0, 0.66);
+  }
+}
+.tour-scrim {
+  position: absolute;
+  inset: 0;
+}
+.tour-spot {
+  position: fixed;
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 2px var(--data),
+    0 0 0 9999px var(--tour-dim);
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+/* A small notch on the card's edge that points at the spotlight. */
+.tour-pointer {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  transform: rotate(45deg);
+}
+.tour-below .tour-pointer {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.tour-above .tour-pointer {
+  bottom: -6px;
+  border-left: 0;
+  border-top: 0;
+}
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -2px -4px 6px 0;
+}
+.tour-count {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.tour-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tour-close:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.tour-close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.tour-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.tour-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.tour-dots {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+.tour-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+.tour-dots i.is-done {
+  background: var(--text-3);
+}
+.tour-dots i.is-current {
+  width: 16px;
+  background: var(--data);
+}
+.tour-foot .button {
+  min-width: 64px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tour-spot {
+    transition:
+      top 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      left 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      width 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      height 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: tour-fade 200ms ease-out;
+  }
+  .tour-card {
+    transition: top 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: tour-card-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .tour-pointer {
+    transition: left 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .tour-step {
+    animation: tour-fade 180ms ease-out;
+  }
+  .tour-dots i {
+    transition:
+      width 200ms ease-out,
+      background-color 200ms ease-out;
+  }
+}
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tour-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
   }
 }

@@ -36,7 +36,7 @@ export function ViewAsSwitch({ value, automatic, chosen, share, scope, onChange 
     : [`Breadcrumb chose this view because ${because(share, scope)}.`];
   return (
     // The fieldset is named by the legend's text only, not by the ⓘ button inside the legend.
-    <fieldset className="sp-viewas" aria-labelledby={legendId}>
+    <fieldset className="sp-viewas" aria-labelledby={legendId} data-tour="view-as">
       <legend>
         <span id={legendId}>View as</span>
         <InfoTip label="Why this view" tip={[...reason, "Both views show the same data."]} />

@@ -17,6 +17,8 @@ export interface Bridge {
   /** Events from the Doc's page, such as the reader putting a highlight away. */
   onPageEvent(listener: (event: PageEvent) => void): () => void;
   reloadTab(tabId: number): void;
+  /** Opens one of the extension's own pages (such as the report) in a new tab. */
+  openPage(path: string): void;
 }
 
 export class NotConnectedError extends Error {
@@ -66,6 +68,9 @@ export const chromeBridge: Bridge = {
   },
   reloadTab(tabId) {
     void chrome.tabs.reload(tabId);
+  },
+  openPage(path) {
+    void chrome.tabs.create({ url: chrome.runtime.getURL(path) });
   },
 };
 

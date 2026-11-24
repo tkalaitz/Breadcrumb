@@ -28,8 +28,10 @@ import {
 } from "@breadcrumb/ui";
 import type { DocInfo } from "../messages";
 import { NotConnectedError, type Bridge } from "./bridge";
-import { loadAnnotations, loadImport, loadViewAs, saveAnnotations, saveImport, saveViewAs } from "./store";
+import { loadAnnotations, loadImport, loadTourSeen, loadViewAs, saveAnnotations, saveImport, saveTourSeen, saveViewAs } from "./store";
 import { usePointer } from "./pointer";
+import { Tour } from "./Tour";
+import { TOUR } from "./tourSteps";
 import { ViewAsSwitch } from "./ViewAsSwitch";
 
 const CHUNK = 500;
@@ -233,8 +235,59 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
     return () => clearTimeout(id);
   }, [tab, version, annotations, reading]);
 
+  // The tour plays once per view in this browser, the first time a Doc's analysis is on screen. ?tour plays it anyway.
+  const [touring, setTouring] = useState<Perspective | null>(null);
+  const tourChecked = useRef(false);
+  useEffect(() => {
+    if (!analysis || reading || tourChecked.current) return;
+    tourChecked.current = true;
+    if (new URLSearchParams(location.search).has("tour")) setTouring(perspective);
+    else void loadTourSeen(perspective).then((seen) => !seen && setTouring(perspective));
+  }, [analysis, reading, perspective]);
+  const endTour = useCallback(() => {
+    setTouring((was) => {
+      if (was) void saveTourSeen(was);
+      return null;
+    });
+  }, []);
+
+  // The report rebuilds this view from the history cached in this browser, as pages ready to save as a PDF.
+  const exportReport = () => {
+    if (!tab) return;
+    const q = new URLSearchParams({
+      doc: info.docId,
+      tab: tab.id,
+      as: perspective,
+      title: info.title,
+      user: info.signedInUser ?? "",
+      signals: String(state.usedSignals.length),
+    });
+    bridge.openPage(`report.html?${q}`);
+  };
+
   return (
-    <Shell>
+    <Shell
+      action={
+        <>
+          <button type="button" className="button button-small" onClick={exportReport} disabled={!analysis || reading} data-tour="export">
+            Export report
+          </button>
+          <button type="button" className="info-tip sp-help" onClick={() => setTouring(perspective)} disabled={!analysis} aria-label="Show the tour">
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
+              <path
+                d="M6.3 6.3a1.75 1.75 0 1 1 2.5 1.6c-.5.25-.8.6-.8 1.15v.35"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+              <circle cx="8" cy="11.4" r="0.9" fill="currentColor" />
+            </svg>
+          </button>
+        </>
+      }
+    >
       <div className="sp-doc">
         <h1 className="sp-title">{info.title || "Untitled document"}</h1>
         <SyncLine sync={sync} revisions={state.lastRevision} onRetry={onRetry} />
@@ -275,7 +328,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
           about={reviewer ? REVIEWER_ABOUT : writerAbout(state.usedSignals.length)}
           badge={
             reviewer && (
-              <span className="pill">
+              <span className="pill" data-tour="badge">
                 <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
                   <path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -297,11 +350,13 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
 
       <AnnotationDialog
         target={annotating}
-        about={["Breadcrumb saves this context in this browser.", "For now, reviewers do not see it."]}
+        about={["Breadcrumb saves this comment in this browser.", "For now, reviewers do not see it."]}
         onSave={(a) => updateAnnotations([...annotations.filter((x) => x.id !== a.id), a])}
         onRemove={(id) => updateAnnotations(annotations.filter((x) => x.id !== id))}
         onClose={() => setAnnotating(null)}
       />
+
+      {touring && analysis && <Tour key={touring} steps={TOUR[touring]} onClose={endTour} />}
     </Shell>
   );
 }
@@ -319,7 +374,7 @@ function writerAbout(livePastes: number): TipContent {
 const REVIEWER_ABOUT: TipContent = [
   "This edit history comes from Google servers, not from the writer's computer.",
   "You can see it because you can edit this Doc. The writer sees the same edit history.",
-  "For now, reviewers do not see the context that the writer adds in Breadcrumb.",
+  "For now, reviewers do not see the comments that the writer adds in Breadcrumb.",
 ];
 
 const PRIVACY: TipContent = [
@@ -421,13 +476,16 @@ function SyncLine({ sync, revisions, onRetry }: { sync: Sync; revisions: number;
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="sp">
       <header className="sp-header">
         <Logo height={18} />
         <span className="sp-header-end">
-          <InfoTip label="Privacy" tip={PRIVACY} />
+          {action}
+          <span className="sp-tour-target" data-tour="privacy">
+            <InfoTip label="Privacy" tip={PRIVACY} />
+          </span>
         </span>
       </header>
       <main className="sp-main">{children}</main>

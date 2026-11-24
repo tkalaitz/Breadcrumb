@@ -93,5 +93,6 @@ export function fixtureBridge(): Bridge {
     onActiveTabChange: () => () => {},
     onPageEvent: () => () => {},
     reloadTab: () => location.reload(),
+    openPage: (path) => void window.open(path, "_blank"),
   };
 }

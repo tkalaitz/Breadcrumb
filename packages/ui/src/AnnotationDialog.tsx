@@ -49,9 +49,9 @@ export function AnnotationDialog({ target, onSave, onRemove, onClose, about }: P
   return (
     <Dialog
       open={target !== null}
-      title={target?.existing ? "Edit context" : "Add context"}
+      title={target?.existing ? "Edit comment" : "Add comment"}
       tip={about}
-      tipLabel="Who sees this context"
+      tipLabel="Who sees this comment"
       onClose={onClose}
     >
       {target && (
