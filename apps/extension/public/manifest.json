@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Breadcrumb for Google Docs",
+  "short_name": "Breadcrumb",
+  "version": "0.1.0",
+  "description": "See your own writing process in Google Docs: sessions, revisions and sources. Everything stays in your browser.",
+  "minimum_chrome_version": "116",
+  "action": { "default_title": "Open Breadcrumb" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["sidePanel", "storage"],
+  "host_permissions": ["https://docs.google.com/document/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://docs.google.com/document/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

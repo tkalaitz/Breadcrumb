@@ -1,0 +1,17 @@
+{
+  "name": "@breadcrumb/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui.css": "./src/ui.css"
+  },
+  "dependencies": {
+    "@breadcrumb/analytics": "*",
+    "@breadcrumb/protocol": "*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

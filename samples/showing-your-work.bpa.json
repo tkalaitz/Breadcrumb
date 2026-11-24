@@ -1,0 +1,80 @@
+{
+  "format": "breadcrumb/assignment",
+  "version": 1,
+  "id": "showing-your-work",
+  "title": "Showing Your Work",
+  "prompt": "In 400 words or fewer, describe a moment when the way you worked on something changed what you made. Focus on the process, not only the result.",
+  "policyTier": "limited",
+  "rubric": [
+    {
+      "id": "insight",
+      "name": "Insight",
+      "description": "Says something true and specific about how process shaped the result.",
+      "levels": [
+        {
+          "id": "beginning",
+          "label": "Beginning"
+        },
+        {
+          "id": "developing",
+          "label": "Developing"
+        },
+        {
+          "id": "proficient",
+          "label": "Proficient"
+        },
+        {
+          "id": "exemplary",
+          "label": "Exemplary"
+        }
+      ]
+    },
+    {
+      "id": "detail",
+      "name": "Concrete detail",
+      "description": "Grounds the reflection in particular moments, objects and decisions.",
+      "levels": [
+        {
+          "id": "beginning",
+          "label": "Beginning"
+        },
+        {
+          "id": "developing",
+          "label": "Developing"
+        },
+        {
+          "id": "proficient",
+          "label": "Proficient"
+        },
+        {
+          "id": "exemplary",
+          "label": "Exemplary"
+        }
+      ]
+    },
+    {
+      "id": "craft",
+      "name": "Craft and clarity",
+      "description": "Sentences are clear, varied and purposeful.",
+      "levels": [
+        {
+          "id": "beginning",
+          "label": "Beginning"
+        },
+        {
+          "id": "developing",
+          "label": "Developing"
+        },
+        {
+          "id": "proficient",
+          "label": "Proficient"
+        },
+        {
+          "id": "exemplary",
+          "label": "Exemplary"
+        }
+      ]
+    }
+  ],
+  "createdAt": "2026-11-10T15:00:00.000Z"
+}

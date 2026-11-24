@@ -1,0 +1,145 @@
+import { makeTextAnchor, type AiTask, type CommentAnchor, type Disclosure, type PolicyTier } from "@breadcrumb/protocol";
+import type { Span, SpanSource } from "./authorship";
+import type { PasteEntry } from "./ledger";
+import type { RevisionRhythm } from "./rhythm";
+import { countWords, paragraphNumber } from "./util";
+
+export type PromptRule = "large-external-paste" | "large-block" | "large-blocks-summary" | "single-sitting" | "disclosure-outside-policy";
+
+/** A neutral question for the writer and reviewer to discuss. Never a verdict. */
+export interface ConversationPrompt {
+  id: string;
+  rule: PromptRule;
+  message: string;
+  anchor: CommentAnchor;
+}
+
+/** Placeholder defaults; see SPEC open question 1. */
+export const PERMITTED_TASKS: Record<PolicyTier, readonly AiTask[]> = {
+  none: [],
+  limited: ["brainstorming", "research", "grammar-proofreading"],
+  "permitted-with-disclosure": [
+    "brainstorming",
+    "outlining",
+    "research",
+    "feedback-on-draft",
+    "grammar-proofreading",
+    "translation",
+    "other",
+  ],
+  open: ["brainstorming", "outlining", "research", "feedback-on-draft", "grammar-proofreading", "translation", "drafting-text", "other"],
+};
+
+/** Input methods that legitimately insert many characters at once. Prompts never count them. */
+const EXEMPT: ReadonlySet<SpanSource> = new Set(["dictation", "burst", "ime", "autocorrect", "private", "block"]);
+
+export const PROMPT_THRESHOLDS = {
+  externalPasteWords: 40,
+  /** Past this many unexplained blocks, they're summarized in one prompt instead of one each. */
+  maxBlockPrompts: 3,
+  singleSittingShare: 0.8,
+  singleSittingMaxDeletionRatio: 0.05,
+  singleSittingMinChars: 500,
+};
+
+export interface PromptInput {
+  finalText: string;
+  spans: readonly Span[];
+  ledger: readonly PasteEntry[];
+  rhythm: RevisionRhythm;
+  disclosure?: Disclosure;
+  permittedTasks?: Record<PolicyTier, readonly AiTask[]>;
+}
+
+export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
+  const prompts: ConversationPrompt[] = [];
+  const { finalText, spans } = input;
+
+  // Rule 1: a large external paste that survives into the final text, without an annotation.
+  for (const entry of input.ledger) {
+    if (entry.src !== "paste-external" || entry.annotation) continue;
+    const pieces = spans.filter((s) => s.seq === entry.seq);
+    if (!pieces.length) continue;
+    const words = countWords(pieces.map((s) => finalText.slice(s.start, s.end)).join(" "));
+    if (words < PROMPT_THRESHOLDS.externalPasteWords) continue;
+    const from = Math.min(...pieces.map((s) => s.start));
+    const to = Math.max(...pieces.map((s) => s.end));
+    prompts.push({
+      id: `large-external-paste:${entry.seq}`,
+      rule: "large-external-paste",
+      message: `¶${paragraphNumber(finalText, from)} includes a ${words}-word passage added in one paste. Where did it come from?`,
+      anchor: makeTextAnchor(finalText, from, to),
+    });
+  }
+
+  // Rule 1b: large blocks whose origin wasn't recorded (imported histories such as Google Docs).
+  // The same question in gentler words, since nobody saw a paste. Many blocks collapse into one summary,
+  // so a writer who drafts elsewhere and brings text in isn't buried in prompts.
+  const total = spans.reduce((n, s) => n + s.end - s.start, 0);
+  const blocks = input.ledger
+    .filter((e) => e.src === "block" && !e.annotation)
+    .map((entry) => {
+      const pieces = spans.filter((s) => s.seq === entry.seq);
+      if (!pieces.length) return null;
+      const words = countWords(pieces.map((s) => finalText.slice(s.start, s.end)).join(" "));
+      const from = Math.min(...pieces.map((s) => s.start));
+      const to = Math.max(...pieces.map((s) => s.end));
+      return { entry, words, from, to };
+    })
+    .filter((b): b is NonNullable<typeof b> => b !== null && b.words >= PROMPT_THRESHOLDS.externalPasteWords);
+  if (blocks.length > PROMPT_THRESHOLDS.maxBlockPrompts) {
+    const blockChars = spans.filter((s) => s.src === "block" && !s.ann).reduce((n, s) => n + s.end - s.start, 0);
+    const share = total ? Math.round((blockChars / total) * 100) : 0;
+    prompts.push({
+      id: "large-blocks-summary",
+      rule: "large-blocks-summary",
+      message: `${share}% of this text arrived in large blocks (${blocks.length} passages of 40+ words). If you drafted it somewhere else, a short note helps your reader.`,
+      anchor: { type: "general" },
+    });
+  } else {
+    for (const b of blocks) {
+      prompts.push({
+        id: `large-block:${b.entry.seq}`,
+        rule: "large-block",
+        message: `¶${paragraphNumber(finalText, b.from)} was added as one ${b.words}-word block. Where was it drafted?`,
+        anchor: makeTextAnchor(finalText, b.from, b.to),
+      });
+    }
+  }
+
+  // Rule 2: most of the text written in one sitting with very little revision.
+  if (total >= PROMPT_THRESHOLDS.singleSittingMinChars && input.rhythm.deletionRatio < PROMPT_THRESHOLDS.singleSittingMaxDeletionRatio) {
+    const bySession = new Map<number, number>();
+    for (const s of spans) {
+      if (s.ann || EXEMPT.has(s.src)) continue;
+      bySession.set(s.session, (bySession.get(s.session) ?? 0) + s.end - s.start);
+    }
+    for (const [session, chars] of bySession) {
+      if (chars / total >= PROMPT_THRESHOLDS.singleSittingShare) {
+        prompts.push({
+          id: `single-sitting:${session}`,
+          rule: "single-sitting",
+          message: "Most of this piece was written in one sitting with little revision. How did you plan it?",
+          anchor: { type: "process", sessionIndex: session },
+        });
+      }
+    }
+  }
+
+  // Rule 3: disclosed AI tasks that the assignment's policy tier doesn't list.
+  const d = input.disclosure;
+  if (d?.usedAI) {
+    const permitted = new Set((input.permittedTasks ?? PERMITTED_TASKS)[d.policyTier]);
+    const outside = d.tasks.filter((t) => !permitted.has(t));
+    if (outside.length) {
+      prompts.push({
+        id: "disclosure-outside-policy",
+        rule: "disclosure-outside-policy",
+        message: `The disclosure mentions ${outside.join(", ")}, which this assignment doesn't list as permitted. Worth talking through how it was used.`,
+        anchor: { type: "general" },
+      });
+    }
+  }
+
+  return prompts;
+}

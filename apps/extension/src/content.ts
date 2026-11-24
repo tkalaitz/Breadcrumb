@@ -1,0 +1,115 @@
+/// <reference types="chrome" />
+/**
+ * Runs in Google Docs tabs. Two jobs, both local:
+ * 1. Answers the side panel's requests for the Doc's revision history, fetching it from docs.google.com
+ *    with the page's own session (the same request Docs' version history makes).
+ * 2. While the Doc is open, notes real paste, drop and input-method events as hashes, so the panel can tell
+ *    a paste from text that merely arrived in one block. The text itself is never stored.
+ */
+import { findLatestRevision, matchHash, parseRevisionsResponse, parseSignedInUser, type DocsSignal } from "@breadcrumb/gdocs";
+import { DOC_URL, signalsKey, type DocInfo, type PanelRequest, type Reply } from "./messages";
+
+const MAX_SIGNALS = 2_000;
+const CHUNK_GUARD = 2_000; // never ask Docs for more than this many revisions at once
+
+function currentDoc(): { prefix: string; docId: string } | null {
+  const m = location.href.match(DOC_URL);
+  return m ? { prefix: m[1]!, docId: m[2]! } : null;
+}
+
+async function loadRange(start: number, end: number): Promise<Response> {
+  const doc = currentDoc();
+  if (!doc) throw new Error("This tab isn't showing a Google Doc.");
+  const url = `${doc.prefix}/d/${doc.docId}/revisions/load?id=${doc.docId}&start=${start}&end=${end}`;
+  return fetch(url, { credentials: "include" });
+}
+
+/** The page's startup data names the signed-in account. Read once; it doesn't change while the page is open. */
+let cachedUser: string | null | undefined;
+function signedInUser(): string | null {
+  if (cachedUser !== undefined) return cachedUser;
+  for (const script of document.querySelectorAll("script:not([src])")) {
+    const id = parseSignedInUser(script.textContent ?? "");
+    if (id) return (cachedUser = id);
+  }
+  return (cachedUser = null);
+}
+
+const exists = async (revision: number) => revision >= 1 && (await loadRange(revision, revision)).ok;
+
+async function handle(req: PanelRequest): Promise<unknown> {
+  switch (req.type) {
+    case "bc:info": {
+      const doc = currentDoc();
+      if (!doc) throw new Error("This tab isn't showing a Google Doc.");
+      const info: DocInfo = {
+        docId: doc.docId,
+        title: document.title.replace(/ - Google Docs$/, ""),
+        docsTab: new URL(location.href).searchParams.get("tab"),
+        signedInUser: signedInUser(),
+        // Every Doc has revision 1, so if it can't be read, Google isn't sharing the history with this account.
+        access: (await loadRange(1, 1)).ok ? "history" : "no-history",
+      };
+      return info;
+    }
+    case "bc:latest":
+      return { latest: await findLatestRevision(exists, req.hint) };
+    case "bc:range": {
+      if (req.end < req.start || req.end - req.start >= CHUNK_GUARD) throw new Error("Bad revision range.");
+      const res = await loadRange(req.start, req.end);
+      if (res.status === 401 || res.status === 403) throw new Error("Breadcrumb can only read the history of Docs you can edit.");
+      if (!res.ok) throw new Error(`Google Docs didn't return the history (HTTP ${res.status}).`);
+      return parseRevisionsResponse(await res.text());
+    }
+  }
+}
+
+chrome.runtime.onMessage.addListener((req: PanelRequest, sender, sendResponse: (r: Reply<unknown>) => void) => {
+  if (sender.id !== chrome.runtime.id) return false;
+  handle(req).then(
+    (value) => sendResponse({ ok: true, value }),
+    (err: unknown) => sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+  );
+  return true; // respond asynchronously
+});
+
+// ---------------------------------------------------------------------------
+// Live signals
+// ---------------------------------------------------------------------------
+
+async function record(kind: DocsSignal["kind"], text: string): Promise<void> {
+  const doc = currentDoc();
+  if (!doc || text.length <= 10) return; // short inserts are classified as typing anyway
+  const signal: DocsSignal = { kind, t: Date.now(), hash: matchHash(text), length: text.length };
+  const key = signalsKey(doc.docId);
+  const stored = ((await chrome.storage.local.get(key))[key] as DocsSignal[] | undefined) ?? [];
+  stored.push(signal);
+  await chrome.storage.local.set({ [key]: stored.slice(-MAX_SIGNALS) });
+}
+
+const watched = new WeakSet<Document>();
+
+function watch(doc: Document): void {
+  if (watched.has(doc)) return;
+  watched.add(doc);
+  doc.addEventListener("paste", (e) => void record("paste", e.clipboardData?.getData("text/plain") ?? ""), true);
+  doc.addEventListener("drop", (e) => void record("drop", e.dataTransfer?.getData("text/plain") ?? ""), true);
+  doc.addEventListener("compositionend", (e) => void record("ime", e.data ?? ""), true);
+}
+
+/** Docs routes typing and pasting through a hidden same-origin iframe; watch it (and the page, as a fallback). */
+function attach(): void {
+  watch(document);
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>("iframe.docs-texteventtarget-iframe")) {
+    try {
+      if (frame.contentDocument) watch(frame.contentDocument);
+    } catch {
+      /* not same-origin: nothing to watch */
+    }
+  }
+}
+
+if (currentDoc()) {
+  attach();
+  new MutationObserver(attach).observe(document.documentElement, { childList: true, subtree: true });
+}

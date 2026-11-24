@@ -1,0 +1,54 @@
+# Breadcrumb for Google Docs (Chrome extension)
+
+Shows the writing process of the Google Doc in the current tab, in Chrome's side panel: sessions, active time, revisions, where the text came from, pastes and large additions, and the revision map. Writers can add context to any paste, block or session.
+
+## Load it in Chrome
+
+1. Build it:
+   ```bash
+   npm run build:extension
+   ```
+2. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose `apps/extension/dist`.
+4. Open a Google Doc you can edit. If it was already open, reload it.
+5. Click the Breadcrumb button in the toolbar (pin it from the puzzle-piece menu). The side panel opens next to the Doc.
+
+After changing the code, run the build again and click the reload icon on Breadcrumb's card in `chrome://extensions`, then reload the Doc.
+
+## Writers and reviewers
+
+Breadcrumb uses Google Docs sharing as its permission system. Google only shares a Doc's edit history with people who can **edit** it, so:
+
+- **The writer** (whoever wrote most of the text, or at least 20% of it) sees **Your process**, can add context to pastes, blocks and sessions, and is told plainly that anyone with edit access can see the same view.
+- **A reviewer** with edit access (say, an instructor the student shared the Doc with as an Editor) sees **Writing process**: the same data, read-only. It's marked *Read directly from Google Docs*, because the history comes from Google's servers rather than the writer's computer. There's also a "Who wrote this" breakdown when more than one account edited the tab.
+- **Someone with comment or view access** gets a screen explaining that the writer needs to share the Doc with them as an Editor.
+
+The signed-in account is identified from the Docs page's startup data (`ogi`, the same opaque ID the revision log uses). If it can't be found, the panel falls back to the writer's view.
+
+Because this is a guess, the panel has a **View as: Writer / Reviewer** switch. It shows why Breadcrumb chose what it did ("Automatic. You wrote 100% of this tab."), remembers a manual choice per Doc and tab in this browser, and offers **Use automatic** to undo it. It changes wording and editing controls only, never the data. It also lets a writer preview exactly what a reviewer sees.
+
+Not shared with reviewers yet: the writer's context notes, and the pastes Breadcrumb noticed live on the writer's computer (reviewers see those as "added in one block"). Sharing these is the next step (a Breadcrumb record file in the writer's Google Drive).
+
+To preview both views without Chrome: `npm run dev:extension`, then open `/sidepanel.html`, `/sidepanel.html?as=reviewer`, or `/sidepanel.html?as=no-access`.
+
+## How it works
+
+- **Content script** (`src/content.ts`, runs in Docs tabs): fetches the Doc's revision log from `docs.google.com` with the page's own session, on request from the panel. While the Doc is open it also notes paste, drop and IME events as hashes of the text (never the text) in `chrome.storage.local`.
+- **Side panel** (`src/sidepanel/`): converts the log with `@breadcrumb/gdocs`, caches the result in IndexedDB so reopening only fetches new revisions, polls every 8 seconds while open, and renders the shared `ProcessPanel` from `@breadcrumb/ui`. Annotations are stored per Doc and Docs tab.
+- **Permissions:** `sidePanel`, `storage`, and access to `https://docs.google.com/document/*`. Nothing is sent anywhere except the requests Docs itself serves.
+
+## Developing the panel without Chrome
+
+```bash
+npm run dev:extension
+```
+
+Open http://localhost:5174/sidepanel.html. Outside the extension, the panel runs against a simulated two-tab Doc built from the sample writers.
+
+## Known limits
+
+- Reads Docs' internal revision endpoint, which is undocumented and could change. Format notes: `docs/spikes/google-docs-history.md`.
+- History alone can't tell a paste from voice typing, Smart Compose or text drafted elsewhere. Such insertions are labeled "Added in one block". Live signals upgrade them to "Pasted from elsewhere" or "Input method" only when the extension saw the event.
+- Edits by collaborators are included in the views, with a per-account breakdown. Accounts other than yours appear as "The writer" or "Account N" (the revision log has IDs, not names).
+- No sealing or submission yet (milestone M3).
+- No toolbar icon images yet; Chrome shows a placeholder letter.

@@ -1,0 +1,26 @@
+{
+  "name": "breadcrumb",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p .",
+    "seed": "tsx scripts/seed.ts",
+    "dev": "npm run dev -w @breadcrumb/web",
+    "build": "npm run build -w @breadcrumb/web",
+    "build:extension": "npm run build -w @breadcrumb/extension",
+    "dev:extension": "npm run dev -w @breadcrumb/extension"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "fast-check": "^4.11.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}
