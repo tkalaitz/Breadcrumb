@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import type { Analysis, PasteEntry, SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
-import { countWords } from "@breadcrumb/analytics";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
-import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceGroup, type SourceKey } from "./sources";
+import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceKey } from "./sources";
 import type { AnnotationTarget } from "./AnnotationDialog";
-import { Heatmap } from "./Heatmap";
+import { DraftGrowth } from "./DraftGrowth";
 import { WritingDays } from "./WritingDays";
+import { describeProcess, passageLine, passageMap, passageTrait, type Passage } from "./summary";
 import { Term, TipHeading, type TipContent } from "./Tooltip";
 
 export type Perspective = "writer" | "reviewer";
@@ -210,29 +210,82 @@ function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit
 /** How many sessions show before "Show all". */
 const SESSION_PREVIEW = 5;
 
-/** The panel's first line: the facts a reader needs before anything else, from this Doc's own history. */
-function findingOf(words: number, sessions: number, days: number, groups: { key: SourceGroup; chars: number }[], total: number): string {
-  const first = `${plural(words, "word")}, written in ${plural(sessions, "session")} on ${plural(days, "day")}.`;
-  const lead = groups.filter((g) => g.key !== "other").sort((a, b) => b.chars - a.chars)[0];
-  if (!lead || !total) return first;
-  const share = percent(lead.chars, total);
-  const second = {
-    typed: `${share} of the text was typed in this Doc.`,
-    "paste-external": `${share} of the text was pasted from elsewhere.`,
-    block: `${share} of the text arrived in large blocks.`,
-    annotated: `${share} of the text has context from the writer.`,
-    other: "",
-  }[lead.key];
-  return `${first} ${second}`;
+/** The passage's main source at the end of its row: a dot in the Text sources colour, its name, and its share if under 95%. */
+function Trait({ passage }: { passage: Passage }) {
+  const trait = passageTrait(passage);
+  if (!trait) return null;
+  return (
+    <span className="passage-trait">
+      <i className={`swatch seg-${trait.group}`} aria-hidden="true" />
+      {trait.label}
+      {trait.share < 0.95 && <span className="passage-share">{Math.round(trait.share * 100)}%</span>}
+    </span>
+  );
+}
+
+/** How many passages show before "Show all". */
+const PASSAGE_PREVIEW = 8;
+
+/**
+ * The text, paragraph by paragraph (or section by section): where each part came from, when it was written, and any
+ * open question. Each row points at its passage in the Doc.
+ */
+function PassageCard({ analysis, locate }: { analysis: Analysis; locate: LocateProps | undefined }) {
+  const [expanded, setExpanded] = useState(false);
+  const map = passageMap(analysis);
+  if (map.passages.length < 2) return null;
+  const sections = map.kind === "sections";
+  const shown = expanded ? map.passages : map.passages.slice(0, PASSAGE_PREVIEW);
+  const total = analysis.text.length;
+  return (
+    <div className="card">
+      <TipHeading
+        className="card-title"
+        label={sections ? "About sections" : "About paragraphs"}
+        tip={[
+          sections
+            ? "The text by section: each heading and the paragraphs under it."
+            : "The text by paragraph.",
+          "The tag on each row names where most of its text came from, with its share when that is under 95%.",
+          "The line under it says when the text was written.",
+        ]}
+        end={plural(map.passages.length, sections ? "section" : "paragraph")}
+      >
+        {sections ? "Sections" : "Paragraphs"}
+      </TipHeading>
+      <ol className="passage-list">
+        {shown.map((p) => (
+          <li key={p.id} className="passage">
+            <Locatable
+              target={{ id: p.id, quote: analysis.text.slice(p.from, p.to), from: p.from, to: p.to, total }}
+              locate={locate}
+              className="passage-item"
+            >
+              <span className="passage-head">
+                {p.number !== null && <span className="passage-number">¶{p.number}</span>}
+                <span className="passage-title">{p.title}</span>
+                <Trait passage={p} />
+              </span>
+              <span className="passage-line">{passageLine(p)}</span>
+            </Locatable>
+          </li>
+        ))}
+      </ol>
+      {map.passages.length > PASSAGE_PREVIEW && (
+        <button type="button" className="link-button card-more" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+          {expanded ? "Show fewer" : `Show all ${map.passages.length}`}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = "writer", about, badge, children, locate }: Props) {
   const reviewer = perspective === "reviewer";
-  const title = reviewer ? "Writing process" : "Your process";
   const [allSessions, setAllSessions] = useState(false);
   const heading = (
     <TipHeading as="h2" id="process-title" className="panel-title" tip={about} end={badge}>
-      {title}
+      Summary
     </TipHeading>
   );
   if (!analysis) {
@@ -287,28 +340,8 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
   return (
     <section className="panel" aria-labelledby="process-title">
       {heading}
-      <p className="finding">{findingOf(countWords(text), views.length, pacing.days.length, groups, composition.total)}</p>
+      <p className="summary">{describeProcess(analysis).join(" ")}</p>
       {children}
-
-      <div className="card">
-        <h3 className="card-title">Text sources</h3>
-        <div className="composition-bar" aria-hidden="true">
-          {groups.map((g) => (
-            <span key={g.key} className={`seg-${g.key}`} style={{ flexGrow: g.chars }} />
-          ))}
-        </div>
-        <ul className="composition-list">
-          {groups.map((g) => (
-            <li key={g.key}>
-              <i className={`swatch seg-${g.key}`} aria-hidden="true" />
-              <span>
-                <Term tip={groupTip(g)}>{groupLabel(g)}</Term>
-              </span>
-              <span className="num">{percent(g.chars, composition.total)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
 
       {prompts.length > 0 && (
         <div className="card">
@@ -342,6 +375,28 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
           </ul>
         </div>
       )}
+
+      <PassageCard analysis={analysis} locate={locate} />
+
+      <div className="card">
+        <h3 className="card-title">Text sources</h3>
+        <div className="composition-bar" aria-hidden="true">
+          {groups.map((g) => (
+            <span key={g.key} className={`seg-${g.key}`} style={{ flexGrow: g.chars }} />
+          ))}
+        </div>
+        <ul className="composition-list">
+          {groups.map((g) => (
+            <li key={g.key}>
+              <i className={`swatch seg-${g.key}`} aria-hidden="true" />
+              <span>
+                <Term tip={groupTip(g)}>{groupLabel(g)}</Term>
+              </span>
+              <span className="num">{percent(g.chars, composition.total)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} targetFor={ledgerTarget} locate={locate} />
 
@@ -408,15 +463,16 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
       <div className="card">
         <TipHeading
           className="card-title"
+          label="About how the draft grew"
           tip={[
-            "Each mark is one edit. Left to right is writing time. Top to bottom is the draft, from start to end.",
-            reviewer ? "Later marks in higher rows show that the writer revised earlier text." : "Later marks in higher rows show that you revised earlier text.",
+            "The line is the length of the draft, in words, as the writing went on. Left to right is active writing time.",
+            "A steady climb is typing. A cliff is text that arrived at one time. A dip is text that was cut.",
           ]}
           end={<Term tip="The number of characters deleted for each 100 characters added.">{Math.round(rhythm.deletionRatio * 100)} deleted per 100 added</Term>}
         >
-          Revision map
+          How the draft grew
         </TipHeading>
-        <Heatmap data={analysis.heatmap} />
+        <DraftGrowth analysis={analysis} reviewer={reviewer} />
       </div>
     </section>
   );

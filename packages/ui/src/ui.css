@@ -229,9 +229,10 @@ h3 {
   font-size: 16px;
   font-weight: 600;
 }
-.finding {
+/* The summary: how the text was written, in a few sentences. The panel's lead, so it's in full ink. */
+.summary {
   margin: -4px 0 0;
-  color: var(--text-2);
+  line-height: 1.5;
 }
 .card {
   padding: 16px;
@@ -355,6 +356,71 @@ h3 {
   color: var(--data);
 }
 
+/* Paragraphs (or sections): one row each, pointing at its passage in the Doc. */
+.passage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.passage {
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+.passage:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.passage:last-child {
+  padding-bottom: 0;
+}
+.passage-item .locate-text {
+  display: grid;
+  gap: 2px;
+}
+.passage-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.passage-number {
+  flex: none;
+  min-width: 26px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+/* The writer's own words, like the excerpts in the pastes list. */
+.passage-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-prose);
+  font-size: 14px;
+}
+.passage-line {
+  font-size: 12px;
+  color: var(--text-2);
+}
+/* The quick look at the end of a row: the passage's main source, as in the Text sources legend. */
+.passage-trait {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.passage-trait .swatch {
+  width: 8px;
+  height: 8px;
+}
+.passage-share {
+  color: var(--text-2);
+  font-weight: 400;
+}
 /* Text sources: a 100% bar with 2px seams, five parts at most, and the legend as a table. */
 .composition-bar {
   display: flex;
@@ -560,44 +626,63 @@ button.annotation-chip:hover {
   margin-top: 4px;
 }
 
-/* Revision map */
-.heatmap {
-  display: grid;
-  gap: 8px;
-}
-.heatmap > .link-button {
-  justify-self: start;
-}
-.heatmap-figure {
+/* How the draft grew: one line, the draft's length against active writing time. */
+.growth {
   margin: 0;
 }
-.heatmap-figure > svg {
+.growth svg {
+  display: block;
   width: 100%;
   height: auto;
-  display: block;
+  overflow: visible;
 }
-.heatmap-key svg {
-  flex: none;
+.growth-line {
+  fill: none;
+  stroke: var(--data);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
-.heatmap-axes {
-  display: flex;
-  justify-content: space-between;
+.growth-grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.growth-base {
+  stroke: var(--border-field);
+  stroke-width: 1;
+}
+.growth-session {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.growth-mark {
+  fill: var(--data);
+}
+.growth-label {
+  font-size: 11px;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.growth-sessions {
+  position: relative;
+  height: 18px;
   margin-top: 4px;
   font-size: 12px;
   color: var(--text-2);
 }
-.heatmap-key {
+.growth-sessions span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.growth-key {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin-top: 8px;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: 4px;
   font-size: 12px;
   color: var(--text-2);
-}
-.heatmap-key span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
 }
 
 /* ---------- dialog ---------- */

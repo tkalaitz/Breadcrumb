@@ -1,6 +1,6 @@
 # Breadcrumb for Google Docs (Chrome extension)
 
-Shows the writing process of the Google Doc in the current tab, in Chrome's side panel: sessions, active time, revisions, where the text came from, pastes and large additions, and the revision map. Writers can add context to any paste, block or session.
+Shows how the Google Doc in the current tab was written, in Chrome's side panel: a short summary, each paragraph's story, where the text came from, pastes and large additions, writing by day, and how the draft grew. Clicking a question, a paragraph or a paste highlights it in the Doc. Writers can add context to any paste, block or session.
 
 ## Load it in Chrome
 
@@ -19,8 +19,8 @@ After changing the code, run the build again and click the reload icon on Breadc
 
 Breadcrumb uses Google Docs sharing as its permission system. Google only shares a Doc's edit history with people who can **edit** it, so:
 
-- **The writer** (whoever wrote most of the text, or at least 20% of it) sees **Your process**, can add context to pastes, blocks and sessions, and is told plainly that anyone with edit access can see the same view.
-- **A reviewer** with edit access (say, an instructor the student shared the Doc with as an Editor) sees **Writing process**: the same data, read-only. It's marked *Read directly from Google Docs*, because the history comes from Google's servers rather than the writer's computer. There's also a "Who wrote this" breakdown when more than one account edited the tab.
+- **The writer** (whoever wrote most of the text, or at least 20% of it) sees **Summary**, can add context to pastes, blocks and sessions, and is told plainly that anyone with edit access can see the same view.
+- **A reviewer** with edit access (say, an instructor the student shared the Doc with as an Editor) sees **Summary**: the same data, read-only. It's marked *From Google Docs*, because the history comes from Google's servers rather than the writer's computer. There's also a "Who wrote this" breakdown when more than one account edited the tab.
 - **Someone with comment or view access** gets a screen explaining that the writer needs to share the Doc with them as an Editor.
 
 The signed-in account is identified from the Docs page's startup data (`ogi`, the same opaque ID the revision log uses). If it can't be found, the panel falls back to the writer's view.

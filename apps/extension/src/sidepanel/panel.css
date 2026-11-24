@@ -71,7 +71,7 @@
 
 /* The panel itself sits on the ground; its title and finding line up with the cards' text. */
 .sp .panel > .tip-heading,
-.sp .panel > .finding,
+.sp .panel > .summary,
 .sp .panel > .muted {
   padding: 0 4px;
 }

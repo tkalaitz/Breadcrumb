@@ -14,7 +14,7 @@ Breadcrumb started as a standalone web editor (M2). It was removed on 2026-11-24
 | `packages/analytics` | Authorship map, pacing, revision rhythm, revision heatmap, paste ledger, conversation prompts |
 | `packages/samples` | A simulated writer and four demo histories, used by tests and the extension's preview |
 | `packages/gdocs` | Converts Google Docs' revision log into Breadcrumb events (per Docs tab), with live paste/IME matching |
-| `packages/ui` | React UI for the side panel: process panel, annotation dialog, revision map, tooltips, styles |
+| `packages/ui` | React UI for the side panel: summary, process panel, charts, annotation dialog, tooltips, styles |
 | `apps/extension` | Chrome extension: the process panel next to any Google Doc ([how to load it](apps/extension/README.md)) |
 
 ## Commands
