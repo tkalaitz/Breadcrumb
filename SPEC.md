@@ -1,5 +1,7 @@
 # Breadcrumb — Demo Spec (v0.1)
 
+> **Update, 2026-11-24:** Breadcrumb is now only a Chrome extension for Google Docs ([section 16](#16-google-docs-extension-added-2026-11-23)). The standalone web editor described in sections 2–4, 9 and 11 was removed. Those sections stay as background for the protocol and analytics, which the extension uses. The extension doesn't have sealing (section 5), AI disclosure (section 6) or feedback (section 8) yet.
+
 A student-owned writing-process portfolio. Students write in a provenance-capturing editor, seal a verifiable record of *how* the piece was written (with private sessions redacted), and submit it. Reviewers verify the record, explore the process, and leave feedback that flows back into the student's editor.
 
 Background and rationale: `Paper Trail Tools Architecture Review.pdf`.
@@ -410,7 +412,7 @@ Demo mode means both roles read the same stores. Nothing is written outside the 
 
 ## 16. Google Docs extension (added 2026-11-23)
 
-Students shouldn't have to switch word processors. The Chrome extension brings Breadcrumb to Google Docs. The web editor remains as an alternative capture surface.
+Students shouldn't have to switch word processors. The Chrome extension brings Breadcrumb to Google Docs, and it is now the whole product: the standalone web editor was removed on 2026-11-24.
 
 **Capture.** A content script reads the Doc's revision log from Docs' own endpoint with the signed-in session (see `docs/spikes/google-docs-history.md`). This covers the full history, including writing done before installation. The `@breadcrumb/gdocs` package converts it into ordinary `EditEvent`s, one stream per Docs tab, replaying byte-for-byte to Google's server-side snapshot (verified on a real 20,000-word, 4,079-revision Doc).
 

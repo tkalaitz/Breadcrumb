@@ -6,7 +6,7 @@ Shows the writing process of the Google Doc in the current tab, in Chrome's side
 
 1. Build it:
    ```bash
-   npm run build:extension
+   npm run build
    ```
 2. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose `apps/extension/dist`.
@@ -29,7 +29,7 @@ Because this is a guess, the panel has a **View as: Writer / Reviewer** switch. 
 
 Not shared with reviewers yet: the writer's context notes, and the pastes Breadcrumb noticed live on the writer's computer (reviewers see those as "added in one block"). Sharing these is the next step (a Breadcrumb record file in the writer's Google Drive).
 
-To preview both views without Chrome: `npm run dev:extension`, then open `/sidepanel.html`, `/sidepanel.html?as=reviewer`, or `/sidepanel.html?as=no-access`.
+To preview both views without Chrome: `npm run dev`, then open `/sidepanel.html`, `/sidepanel.html?as=reviewer`, or `/sidepanel.html?as=no-access`.
 
 ## How it works
 
@@ -40,7 +40,7 @@ To preview both views without Chrome: `npm run dev:extension`, then open `/sidep
 ## Developing the panel without Chrome
 
 ```bash
-npm run dev:extension
+npm run dev
 ```
 
 Open http://localhost:5174/sidepanel.html. Outside the extension, the panel runs against a simulated two-tab Doc built from the sample writers.

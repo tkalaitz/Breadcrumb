@@ -22,12 +22,12 @@ export function parseRevisionsResponse(body: string): { changelog: ChangelogEntr
   try {
     json = JSON.parse(body.replace(/^\)\]\}'\s*/, ""));
   } catch {
-    throw new DocsFormatError("Google Docs returned something that isn't revision data.");
+    throw new DocsFormatError("Google Docs sent data that Breadcrumb did not expect. Try again in a moment.");
   }
   const changelog = (json as { changelog?: unknown }).changelog;
-  if (!Array.isArray(changelog)) throw new DocsFormatError("Google Docs' revision data has changed shape (no changelog).");
+  if (!Array.isArray(changelog)) throw new DocsFormatError("Google Docs changed how it stores the edit history, so Breadcrumb cannot read it. Check for a Breadcrumb update. (No changelog.)");
   for (const entry of changelog) {
-    if (!isEntry(entry)) throw new DocsFormatError("Google Docs' revision data has changed shape (unexpected entry).");
+    if (!isEntry(entry)) throw new DocsFormatError("Google Docs changed how it stores the edit history, so Breadcrumb cannot read it. Check for a Breadcrumb update. (Unexpected entry.)");
   }
   return { changelog: changelog as ChangelogEntry[] };
 }

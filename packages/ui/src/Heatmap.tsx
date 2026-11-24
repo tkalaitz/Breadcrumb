@@ -52,11 +52,11 @@ export function Heatmap({ data }: { data: HeatmapData }) {
           <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Revision map. Use “Show as table” for the data.">
             <defs>
               <pattern id={patternId} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="4" height="4" fill="var(--delete)" opacity="0.25" />
-                <line x1="0" y1="0" x2="0" y2="4" stroke="var(--delete)" strokeWidth="2" />
+                <rect width="4" height="4" fill="var(--surface)" />
+                <line x1="0" y1="0" x2="0" y2="4" stroke="var(--delete)" strokeWidth="1.6" />
               </pattern>
             </defs>
-            <rect width={W} height={H} fill="var(--surface-2)" rx="4" />
+            <rect width={W} height={H} fill="var(--bg)" />
             {data.cells.map((col, t) =>
               col.map((c, p) => {
                 const total = c.inserted + c.deleted;
@@ -77,22 +77,32 @@ export function Heatmap({ data }: { data: HeatmapData }) {
               }),
             )}
             {data.sessionStarts.slice(1).map((s) => (
-              <line key={s.index} x1={s.bin * cw} x2={s.bin * cw} y1={0} y2={H} stroke="var(--text-3)" strokeDasharray="3 3" />
+              <line key={s.index} x1={s.bin * cw} x2={s.bin * cw} y1={0} y2={H} stroke="var(--grid)" strokeDasharray="3 3" />
             ))}
           </svg>
           <figcaption className="heatmap-axes">
             <span>Start of draft ↑</span>
             <span>Writing time →</span>
           </figcaption>
+          {/* Each swatch is drawn with the same fill as the mark it explains. */}
           <div className="heatmap-key">
             <span>
-              <i className="key-insert" aria-hidden="true" /> Mostly adding
+              <svg width="12" height="12" aria-hidden="true">
+                <rect width="12" height="12" fill="var(--insert)" />
+              </svg>
+              Mostly adding
             </span>
             <span>
-              <i className="key-delete" aria-hidden="true" /> Mostly deleting
+              <svg width="12" height="12" aria-hidden="true">
+                <rect width="12" height="12" fill={`url(#${patternId})`} />
+              </svg>
+              Mostly deleting
             </span>
             <span>
-              <i className="key-session" aria-hidden="true" /> New session
+              <svg width="12" height="12" aria-hidden="true">
+                <line x1="6" x2="6" y1="0" y2="12" stroke="var(--grid)" strokeDasharray="3 3" strokeWidth="1.5" />
+              </svg>
+              New session
             </span>
           </div>
         </figure>

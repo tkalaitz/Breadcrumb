@@ -49,7 +49,7 @@ export interface SealResult {
 }
 
 export async function seal(input: SealInput): Promise<SealResult> {
-  if (input.events.length === 0) throw new SealError("There is nothing to seal yet.");
+  if (input.events.length === 0) throw new SealError("There's nothing to seal yet. Write something first.");
   for (const e of input.events) {
     const parsed = EditEventSchema.safeParse(e);
     if (!parsed.success) throw new SealError(`Event ${e.seq} is malformed.`);

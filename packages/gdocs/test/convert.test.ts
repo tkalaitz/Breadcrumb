@@ -28,8 +28,8 @@ describe("parseRevisionsResponse", () => {
     expect(parseRevisionsResponse(body).changelog).toHaveLength(1);
   });
   it("rejects data that has changed shape", () => {
-    expect(() => parseRevisionsResponse(`)]}'\n{"something":"else"}`)).toThrow(/changed shape/);
-    expect(() => parseRevisionsResponse("<html>")).toThrow(/isn't revision data/);
+    expect(() => parseRevisionsResponse(`)]}'\n{"something":"else"}`)).toThrow(/changed how it stores the edit history/);
+    expect(() => parseRevisionsResponse("<html>")).toThrow(/did not expect/);
   });
 });
 
@@ -104,7 +104,7 @@ describe("applyChangelog", () => {
   it("refuses gaps in the revision sequence and edits outside the text", () => {
     const gap: ChangelogEntry[] = [[is(1, "a"), T0, "u", 2, "s", 0]];
     expect(() => applyChangelog(createImportState(), gap)).toThrow(ImportError);
-    expect(() => applyChangelog(createImportState(), entries(ds(1, 3)))).toThrow(/outside the text/);
+    expect(() => applyChangelog(createImportState(), entries(ds(1, 3)))).toThrow(/outside the document/);
   });
 
   it("records each author", () => {

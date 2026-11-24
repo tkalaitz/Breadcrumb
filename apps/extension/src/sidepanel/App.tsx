@@ -14,7 +14,18 @@ import {
   type TabState,
 } from "@breadcrumb/gdocs";
 import type { Annotation } from "@breadcrumb/protocol";
-import { AnnotationDialog, formatNumber, formatRelative, plural, ProcessPanel, type AnnotationTarget } from "@breadcrumb/ui";
+import {
+  AnnotationDialog,
+  formatNumber,
+  formatRelative,
+  InfoTip,
+  Logo,
+  plural,
+  ProcessPanel,
+  TipHeading,
+  type AnnotationTarget,
+  type TipContent,
+} from "@breadcrumb/ui";
 import type { DocInfo } from "../messages";
 import { NotConnectedError, type Bridge } from "./bridge";
 import { loadAnnotations, loadImport, loadViewAs, saveAnnotations, saveImport, saveViewAs } from "./store";
@@ -138,8 +149,9 @@ export function App({ bridge }: { bridge: Bridge }) {
     return (
       <Shell>
         <div className="sp-empty">
-          <h1>Open a Google Doc</h1>
-          <p className="muted">Breadcrumb shows the writing process of the Doc in the current tab: your sessions, revisions and where the text came from.</p>
+          <TipHeading as="h1" label="About Breadcrumb" tip="Breadcrumb shows the writing process of a Doc: the sessions, the revisions and the sources of the text.">
+            Open a Google Doc
+          </TipHeading>
         </div>
       </Shell>
     );
@@ -148,8 +160,13 @@ export function App({ bridge }: { bridge: Bridge }) {
     return (
       <Shell>
         <div className="sp-empty">
-          <h1>Reload this Doc to connect</h1>
-          <p className="muted">This Doc was opened before Breadcrumb was installed or updated. Reloading the tab connects it. Your Doc isn't changed.</p>
+          <TipHeading
+            as="h1"
+            label="Why reload"
+            tip={["Breadcrumb connects only to a Doc that you open after you install or update Breadcrumb.", "A reload does not change your Doc."]}
+          >
+            Reload this Doc to connect
+          </TipHeading>
           <button type="button" className="button button-primary" onClick={() => bridge.reloadTab(view.tabId)}>
             Reload the Doc
           </button>
@@ -161,10 +178,11 @@ export function App({ bridge }: { bridge: Bridge }) {
     return (
       <Shell>
         <div className="sp-empty">
-          <h1>Breadcrumb can't read this Doc's history</h1>
+          <TipHeading as="h1" label="Why" tip="Google shows the edit history of a Doc only to people who can edit the Doc.">
+            Breadcrumb needs edit access
+          </TipHeading>
           <p className="muted">
-            Google only shares a Doc's edit history with people who can edit it. If you're reviewing this Doc, ask the writer to share it
-            with you as an <strong>Editor</strong>.
+            To review this Doc, ask the writer to share it with you as an <strong>Editor</strong>.
           </p>
         </div>
       </Shell>
@@ -176,6 +194,7 @@ export function App({ bridge }: { bridge: Bridge }) {
 function DocView({ view, onRetry }: { view: Extract<View, { kind: "doc" }>; onRetry: () => void }) {
   const { info, state, sync, version } = view;
   const tabs = useMemo(() => orderedTabs(state), [state, version]);
+  const scope = tabs.length > 1 ? "tab" : "Doc";
   const [chosenTab, setChosenTab] = useState<string | null>(null);
   const followTab = info.docsTab && tabs.some((t) => t.id === info.docsTab) ? info.docsTab : null;
   const tab = tabs.find((t) => t.id === (chosenTab ?? followTab)) ?? tabs[0];
@@ -219,91 +238,101 @@ function DocView({ view, onRetry }: { view: Extract<View, { kind: "doc" }>; onRe
         <SyncLine sync={sync} revisions={state.lastRevision} onRetry={onRetry} />
       </div>
 
-      {tabs.length > 1 && (
-        <label className="field sp-tab-select">
-          <span>Docs tab</span>
-          <select value={tab?.id} onChange={(e) => setChosenTab(e.target.value)}>
-            {tabs.map((t, i) => (
-              <option key={t.id} value={t.id}>
-                {t.title ?? `Tab ${i + 1}`}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      {/* One row of controls: which Docs tab, and whose view. */}
+      <div className={tabs.length > 1 ? "sp-controls sp-controls-2" : "sp-controls"}>
+        {tabs.length > 1 && (
+          <label className="field sp-tab-select">
+            <span>Docs tab</span>
+            <select value={tab?.id} onChange={(e) => setChosenTab(e.target.value)}>
+              {tabs.map((t, i) => (
+                <option key={t.id} value={t.id}>
+                  {t.title ?? `Tab ${i + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
-      {tab && (
-        <ViewAsSwitch
-          value={perspective}
-          automatic={automatic}
-          chosen={chosenView !== null && chosenView !== automatic}
-          share={signedInShare(state, tab, info.signedInUser)}
-          onChange={chooseView}
-        />
-      )}
+        {tab && (
+          <ViewAsSwitch
+            value={perspective}
+            automatic={automatic}
+            chosen={chosenView !== null && chosenView !== automatic}
+            share={signedInShare(state, tab, info.signedInUser)}
+            scope={scope}
+            onChange={chooseView}
+          />
+        )}
+      </div>
 
-      {reading && !analysis ? (
-        <p className="muted">Reading this Doc's history…</p>
-      ) : (
+      {reading && !analysis ? null : (
         <ProcessPanel
           analysis={analysis}
           annotations={reviewer ? [] : annotations}
           perspective={perspective}
-          note={reviewer ? <ReviewerNote /> : <WriterNote livePastes={state.usedSignals.length} />}
+          about={reviewer ? REVIEWER_ABOUT : writerAbout(state.usedSignals.length)}
+          badge={
+            reviewer && (
+              <span className="pill">
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                From Google Docs
+              </span>
+            )
+          }
           {...(reviewer ? {} : { onAnnotate: setAnnotating })}
         >
-          {tab && <Contributors state={state} tab={tab} signedInUser={info.signedInUser} reviewer={reviewer} />}
+          {tab && <Contributors state={state} tab={tab} signedInUser={info.signedInUser} reviewer={reviewer} scope={scope} />}
         </ProcessPanel>
       )}
 
       <AnnotationDialog
         target={annotating}
+        about={["Breadcrumb saves this context in this browser.", "For now, reviewers do not see it."]}
         onSave={(a) => updateAnnotations([...annotations.filter((x) => x.id !== a.id), a])}
         onRemove={(id) => updateAnnotations(annotations.filter((x) => x.id !== id))}
         onClose={() => setAnnotating(null)}
       />
-
-      <footer className="sp-footer small muted">
-        Breadcrumb reads this Doc's edit history from Google with your own sign-in, and notes pastes while the Doc is open. Nothing
-        is sent anywhere else.
-      </footer>
     </Shell>
   );
 }
 
-function WriterNote({ livePastes }: { livePastes: number }) {
-  return (
-    <div className="privacy-note">
-      <p>
-        Built from this Doc's edit history. Anyone with <strong>edit</strong> access to the Doc can see the same view with Breadcrumb,
-        just as they can open Docs' own version history.
-      </p>
-      {livePastes > 0 && (
-        <p>
-          Pastes Breadcrumb noticed on this computer are labeled for you. Reviewers see them as “added in one block” until records can be
-          shared.
-        </p>
-      )}
-    </div>
-  );
+function writerAbout(livePastes: number): TipContent {
+  return [
+    "Breadcrumb builds this view from the edit history of this Doc.",
+    "Each person who can edit the Doc can see this view with Breadcrumb. These people can also open Version history in Google Docs.",
+    ...(livePastes > 0
+      ? ["Breadcrumb labels the pastes that it recorded on this computer. Only you see these labels for now. Reviewers see the same text as “Added in one block”."]
+      : []),
+  ];
 }
 
-function ReviewerNote() {
-  return (
-    <div className="privacy-note">
-      <p className="sp-verified">
-        <span aria-hidden="true">✓</span> Read directly from Google Docs. This history comes from Google's servers, not from the writer's
-        computer.
-      </p>
-      <p>
-        You can see this because you can edit this Doc. The writer sees the same view. Notes the writer adds in Breadcrumb aren't shared
-        with reviewers yet.
-      </p>
-    </div>
-  );
-}
+const REVIEWER_ABOUT: TipContent = [
+  "This edit history comes from Google servers, not from the writer's computer.",
+  "You can see it because you can edit this Doc. The writer sees the same edit history.",
+  "For now, reviewers do not see the context that the writer adds in Breadcrumb.",
+];
 
-function Contributors({ state, tab, signedInUser, reviewer }: { state: ImportState; tab: TabState; signedInUser: string | null; reviewer: boolean }) {
+const PRIVACY: TipContent = [
+  "Breadcrumb uses your Google account to read the edit history of a Doc from Google.",
+  "Breadcrumb records pastes while a Doc is open in this browser.",
+  "Breadcrumb sends no data to other servers.",
+];
+
+function Contributors({
+  state,
+  tab,
+  signedInUser,
+  reviewer,
+  scope,
+}: {
+  state: ImportState;
+  tab: TabState;
+  signedInUser: string | null;
+  reviewer: boolean;
+  scope: "tab" | "Doc";
+}) {
   const parts = contributions(state, tab);
   if (parts.length < 2) return null;
   // "The writer" always means whoever added the most text; the signed-in account is always "You".
@@ -313,14 +342,23 @@ function Contributors({ state, tab, signedInUser, reviewer }: { state: ImportSta
     return `Account ${state.authors.indexOf(author) + 1}`;
   };
   return (
-    <div className="sp-contributors">
-      <h3>Who wrote this</h3>
-      <p className="muted small">{plural(parts.length, "Google account")} edited this tab. The views below include everyone's edits.</p>
+    <div className="card sp-contributors">
+      <TipHeading
+        className="card-title"
+        tip={[
+          `${plural(parts.length, "Google account")} edited this ${scope}.`,
+          "Each share is the part of the added text that came from that account.",
+          "The data below includes the edits from all accounts.",
+        ]}
+        end="Share of added text"
+      >
+        Who wrote this
+      </TipHeading>
       <ul>
         {parts.map((p) => (
           <li key={p.author}>
             <span>{label(p.author)}</span>
-            <span className="num">{p.share < 0.01 ? "under 1%" : `${Math.round(p.share * 100)}%`} of text added</span>
+            <span className="num">{p.share < 0.01 ? "under 1%" : `${Math.round(p.share * 100)}%`}</span>
           </li>
         ))}
       </ul>
@@ -329,13 +367,27 @@ function Contributors({ state, tab, signedInUser, reviewer }: { state: ImportSta
 }
 
 function SyncLine({ sync, revisions, onRetry }: { sync: Sync; revisions: number; onRetry: () => void }) {
+  // Screen readers hear the first read start and finish. The panel checks for new edits every 8 seconds,
+  // and announcing each check would interrupt someone who is writing.
+  const [said, setSaid] = useState<"" | "reading" | "done">("");
+  useEffect(() => {
+    if (said === "" && sync.phase === "reading" && sync.total > 0) setSaid("reading");
+    else if (said === "reading" && sync.phase === "idle") setSaid("done");
+  }, [sync, said]);
+  const announcement = (
+    <span className="sr-only" role="status">
+      {said === "reading" ? "Reading the edit history…" : said === "done" ? "The edit history is up to date." : ""}
+    </span>
+  );
+
   if (sync.phase === "reading") {
     const pct = sync.total ? Math.round((sync.done / sync.total) * 100) : 0;
     return (
-      <div className="sp-sync" role="status">
-        <span>{sync.total ? `Reading history: ${formatNumber(sync.done)} of ${formatNumber(sync.total)} revisions` : "Checking for changes…"}</span>
+      <div className="sp-sync">
+        {announcement}
+        <span>{sync.total ? "Reading the edit history…" : "Checking for new edits…"}</span>
         {sync.total > 0 && (
-          <progress max={100} value={pct} aria-label="Reading history">
+          <progress max={100} value={pct} aria-label="Reading the edit history">
             {pct}%
           </progress>
         )}
@@ -344,8 +396,9 @@ function SyncLine({ sync, revisions, onRetry }: { sync: Sync; revisions: number;
   }
   if (sync.phase === "error") {
     return (
-      <div className="sp-sync sp-sync-error" role="alert">
-        <span>{sync.message}</span>
+      <div className="sp-sync sp-sync-error">
+        {announcement}
+        <span role="alert">{sync.message}</span>
         <button type="button" className="link-button" onClick={onRetry}>
           Try again
         </button>
@@ -353,8 +406,9 @@ function SyncLine({ sync, revisions, onRetry }: { sync: Sync; revisions: number;
     );
   }
   return (
-    <div className="sp-sync muted" role="status">
-      {plural(revisions, "revision")} · up to date {formatRelative(sync.checkedAt)}
+    <div className="sp-sync muted">
+      {announcement}
+      {plural(revisions, "edit")} · up to date {formatRelative(sync.checkedAt)}
     </div>
   );
 }
@@ -363,12 +417,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="sp">
       <header className="sp-header">
-        <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true">
-          <circle cx="8" cy="22" r="3.2" fill="currentColor" />
-          <circle cx="16" cy="16" r="3.2" fill="currentColor" opacity=".65" />
-          <circle cx="24" cy="10" r="3.2" fill="currentColor" opacity=".35" />
-        </svg>
-        Breadcrumb
+        <Logo height={24} />
+        <span className="sp-header-end">
+          <InfoTip label="Privacy" tip={PRIVACY} />
+        </span>
       </header>
       <main className="sp-main">{children}</main>
     </div>

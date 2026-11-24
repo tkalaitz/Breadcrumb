@@ -34,9 +34,9 @@ export const chromeBridge: Bridge = {
       reply = await chrome.tabs.sendMessage(tabId, req);
     } catch {
       // No content script: the Doc was open before Breadcrumb was installed or updated.
-      throw new NotConnectedError("Reload the Doc to connect Breadcrumb.");
+      throw new NotConnectedError("Reload the browser tab of the Doc to connect Breadcrumb.");
     }
-    if (!reply) throw new NotConnectedError("Reload the Doc to connect Breadcrumb.");
+    if (!reply) throw new NotConnectedError("Reload the browser tab of the Doc to connect Breadcrumb.");
     if (!reply.ok) throw new Error(reply.error);
     return reply.value as PanelResponse<typeof req>;
   },

@@ -130,7 +130,7 @@ export function applyChangelog(state: ImportState, entries: readonly ChangelogEn
     const [cmd, t, user, revision] = entry;
     if (revision <= state.lastRevision) continue;
     if (revision !== state.lastRevision + 1) {
-      throw new ImportError(`Revision ${revision} arrived before revision ${state.lastRevision + 1}.`, revision);
+      throw new ImportError(`Breadcrumb cannot follow the edit history of this Doc. Revision ${revision} arrived before revision ${state.lastRevision + 1}.`, revision);
     }
 
     const flat: Flat[] = [];
@@ -151,14 +151,14 @@ export function applyChangelog(state: ImportState, entries: readonly ChangelogEn
       const base = { v: 1 as const, seq: last ? last.seq + 1 : 0, t: Math.max(t, last?.t ?? 0) };
       if (f.op === "insert") {
         const pos = f.index - 1;
-        if (pos < 0 || pos > tab.text.length) throw new ImportError(`Revision ${revision} inserts outside the text.`, revision);
+        if (pos < 0 || pos > tab.text.length) throw new ImportError(`Breadcrumb cannot follow the edit history of this Doc. Revision ${revision} adds text outside the document.`, revision);
         const ins = displayText(f.text);
         tab.events.push({ ...base, pos, del: 0, ins, src });
         tab.text = tab.text.slice(0, pos) + ins + tab.text.slice(pos);
       } else {
         const pos = f.from - 1;
         const del = f.to - f.from + 1;
-        if (pos < 0 || del < 0 || pos + del > tab.text.length) throw new ImportError(`Revision ${revision} deletes outside the text.`, revision);
+        if (pos < 0 || del < 0 || pos + del > tab.text.length) throw new ImportError(`Breadcrumb cannot follow the edit history of this Doc. Revision ${revision} deletes text outside the document.`, revision);
         const removed = tab.text.slice(pos, pos + del);
         if (removed.length >= MIN_COPY_CHARS) {
           state.recentDeletions.push(removed);

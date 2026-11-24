@@ -14,7 +14,7 @@ export type FeedbackVerification =
 
 export async function verifyFeedback(input: unknown, expectedBundleRoot?: string): Promise<FeedbackVerification> {
   const parsed = FeedbackSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, reason: `This file is not valid Breadcrumb feedback.\n${z.prettifyError(parsed.error)}` };
+  if (!parsed.success) return { ok: false, reason: `This file isn't Breadcrumb feedback.\n${z.prettifyError(parsed.error)}` };
   const { signature, ...unsigned } = parsed.data;
   const feedback = parsed.data;
   if (expectedBundleRoot && feedback.bundleRoot !== expectedBundleRoot) {

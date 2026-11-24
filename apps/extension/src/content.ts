@@ -19,7 +19,7 @@ function currentDoc(): { prefix: string; docId: string } | null {
 
 async function loadRange(start: number, end: number): Promise<Response> {
   const doc = currentDoc();
-  if (!doc) throw new Error("This tab isn't showing a Google Doc.");
+  if (!doc) throw new Error("This browser tab does not show a Google Doc.");
   const url = `${doc.prefix}/d/${doc.docId}/revisions/load?id=${doc.docId}&start=${start}&end=${end}`;
   return fetch(url, { credentials: "include" });
 }
@@ -41,7 +41,7 @@ async function handle(req: PanelRequest): Promise<unknown> {
   switch (req.type) {
     case "bc:info": {
       const doc = currentDoc();
-      if (!doc) throw new Error("This tab isn't showing a Google Doc.");
+      if (!doc) throw new Error("This browser tab does not show a Google Doc.");
       const info: DocInfo = {
         docId: doc.docId,
         title: document.title.replace(/ - Google Docs$/, ""),
@@ -55,10 +55,10 @@ async function handle(req: PanelRequest): Promise<unknown> {
     case "bc:latest":
       return { latest: await findLatestRevision(exists, req.hint) };
     case "bc:range": {
-      if (req.end < req.start || req.end - req.start >= CHUNK_GUARD) throw new Error("Bad revision range.");
+      if (req.end < req.start || req.end - req.start >= CHUNK_GUARD) throw new Error("Breadcrumb asked Google Docs for a part of the edit history that is not valid. Try again.");
       const res = await loadRange(req.start, req.end);
-      if (res.status === 401 || res.status === 403) throw new Error("Breadcrumb can only read the history of Docs you can edit.");
-      if (!res.ok) throw new Error(`Google Docs didn't return the history (HTTP ${res.status}).`);
+      if (res.status === 401 || res.status === 403) throw new Error("Breadcrumb can read the edit history of a Doc only if you can edit the Doc. Ask the writer to share this Doc with you as an Editor.");
+      if (!res.ok) throw new Error(`Google Docs did not send the edit history (error ${res.status}). Check your connection and try again.`);
       return parseRevisionsResponse(await res.text());
     }
   }

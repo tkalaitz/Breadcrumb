@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ANNOTATION_KINDS, type Annotation } from "@breadcrumb/protocol";
 import { Dialog } from "./Dialog";
+import type { TipContent } from "./Tooltip";
 import { ANNOTATION_KIND_INFO } from "./sources";
 
 export interface AnnotationTarget {
@@ -16,9 +17,11 @@ interface Props {
   onSave: (annotation: Annotation) => void;
   onRemove: (id: string) => void;
   onClose: () => void;
+  /** Where the context is saved and who sees it. */
+  about: TipContent;
 }
 
-export function AnnotationDialog({ target, onSave, onRemove, onClose }: Props) {
+export function AnnotationDialog({ target, onSave, onRemove, onClose, about }: Props) {
   const [kind, setKind] = useState<Annotation["kind"]>("quotation");
   const [note, setNote] = useState("");
   const [citation, setCitation] = useState("");
@@ -44,7 +47,13 @@ export function AnnotationDialog({ target, onSave, onRemove, onClose }: Props) {
   };
 
   return (
-    <Dialog open={target !== null} title={target?.existing ? "Edit context" : "Add context"} onClose={onClose}>
+    <Dialog
+      open={target !== null}
+      title={target?.existing ? "Edit context" : "Add context"}
+      tip={about}
+      tipLabel="Who sees this context"
+      onClose={onClose}
+    >
       {target && (
         <form
           className="stack"
@@ -86,7 +95,6 @@ export function AnnotationDialog({ target, onSave, onRemove, onClose }: Props) {
             <span>Note {kind !== "other" && <span className="muted">(optional)</span>}</span>
             <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} required={kind === "other"} />
           </label>
-          <p className="muted small">Your reader sees this next to the passage. It's part of your record once you seal it.</p>
           <div className="dialog-actions">
             {target.existing && (
               <button

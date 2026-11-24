@@ -4,7 +4,7 @@ export const formatNumber = (n: number) => nf.format(n);
 
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
-  if (ms > 0 && minutes === 0) return "under 1 min";
+  if (minutes === 0) return "under 1 min";
   if (minutes < 60) return `${minutes} min`;
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

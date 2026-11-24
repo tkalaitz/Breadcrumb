@@ -1,7 +1,23 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { TipHeading, type TipContent } from "./Tooltip";
 
 /** Native modal dialog: focus trapping, Escape to close and inert background come from the browser. */
-export function Dialog({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({
+  open,
+  title,
+  tip,
+  tipLabel,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  title: string;
+  /** An explanation in an ⓘ tip beside the title. */
+  tip?: TipContent | undefined;
+  tipLabel?: string | undefined;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -21,9 +37,9 @@ export function Dialog({ open, title, onClose, children }: { open: boolean; titl
     <dialog ref={ref} className="dialog" aria-labelledby="dialog-title" onClose={onClose} onCancel={onClose}>
       {open && (
         <>
-          <h2 id="dialog-title" className="dialog-title">
+          <TipHeading as="h2" id="dialog-title" className="dialog-title" tip={tip} {...(tipLabel ? { label: tipLabel } : {})}>
             {title}
-          </h2>
+          </TipHeading>
           {children}
         </>
       )}

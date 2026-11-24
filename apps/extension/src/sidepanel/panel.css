@@ -1,119 +1,111 @@
-/* Side panel layout. Shared tokens and components come from @breadcrumb/ui/ui.css. */
-body {
-  font-size: 14px;
-}
+/* Side panel layout. Tokens and shared components come from @breadcrumb/ui/ui.css. */
 .sp {
   min-height: 100vh;
 }
+/* A plain bar: the wordmark and one control. Opaque, so nothing scrolls visibly behind it. */
 .sp-header {
   position: sticky;
   top: 0;
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 8px;
   height: 44px;
-  padding: 0 16px;
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
-  backdrop-filter: blur(8px);
+  padding: 0 12px 0 16px;
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
-  color: var(--accent);
-  font-weight: 650;
+}
+.sp-header-end {
+  margin-left: auto;
 }
 .sp-main {
   display: grid;
-  gap: 12px;
-  padding: 16px;
+  gap: 16px;
+  padding: 16px 12px 24px;
 }
 .sp-doc {
   display: grid;
   gap: 4px;
+  padding: 0 4px;
 }
 .sp-title {
-  font-size: 17px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 .sp-sync {
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12px;
 }
 .sp-sync progress {
   width: 100%;
-  height: 6px;
-  accent-color: var(--accent);
+  height: 4px;
+  accent-color: var(--data);
 }
 .sp-sync-error {
   color: var(--danger);
 }
-.sp-tab-select select {
-  font: inherit;
-  font-weight: 400;
-  padding: 6px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
+
+/* One row of controls. With Docs tabs, the tab picker and the view switch share it. */
+.sp-controls {
+  display: grid;
+  gap: 12px;
+  align-items: end;
+  padding: 0 4px;
 }
+.sp-controls-2 {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.sp-controls .field > span,
+.sp-viewas legend {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.sp-tab-select select {
+  height: 34px;
+  padding: 0 8px;
+  min-width: 0;
+}
+
+/* The panel itself sits on the ground; its title and finding line up with the cards' text. */
+.sp .panel > .tip-heading,
+.sp .panel > .finding,
+.sp .panel > .muted {
+  padding: 0 4px;
+}
+
 .sp-empty {
   display: grid;
   gap: 10px;
   justify-items: start;
-  padding: 24px 0;
+  padding: 24px 4px;
 }
 .sp-empty h1 {
   font-size: 18px;
+  font-weight: 600;
 }
 .sp-empty p {
   margin: 0;
 }
-.sp-footer {
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-/* The panel is narrow: the stats grid and tables need less padding. */
-.sp .stats dd {
-  font-size: 18px;
-}
-.sp .data-table td,
-.sp .data-table th {
-  padding-left: 4px;
-  padding-right: 4px;
-}
 
-.sp-verified {
-  color: var(--insert);
-  font-weight: 600;
-}
-.privacy-note p {
-  margin: 0 0 6px;
-}
-.sp-contributors {
-  padding: 12px;
-  margin: 4px 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.sp-contributors h3 {
-  font-size: 13px;
-  margin-bottom: 4px;
-}
-.sp-contributors p {
-  margin: 0 0 8px;
-}
 .sp-contributors ul {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
-  font-size: 13px;
 }
 .sp-contributors li {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  min-height: 30px;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+}
+.sp-contributors li:first-child {
+  border-top: 0;
 }
 
 /* "View as" segmented control: native radios, so arrow keys and screen readers work as expected. */
@@ -123,17 +115,22 @@ body {
   border: 0;
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 .sp-viewas legend {
-  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
   margin-bottom: 6px;
 }
 .sp-segments {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding: 3px;
-  border: 1px solid var(--border-strong);
-  border-radius: 9px;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid var(--border-field);
+  border-radius: var(--radius-control);
   background: var(--surface-2);
 }
 .sp-segment {
@@ -149,21 +146,21 @@ body {
 }
 .sp-segment span {
   flex: 1;
-  padding: 6px 10px;
-  border-radius: 6px;
-  text-align: center;
-  font-weight: 550;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  font-weight: 500;
   color: var(--text-2);
 }
+/* The chosen view is filled in ink, so its state holds well over 3:1 (WCAG 1.4.11). */
 .sp-segment input:checked + span {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 .sp-segment input:focus-visible + span {
   outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
-.sp-viewas-note {
-  margin: 0;
+.sp-viewas-reset {
+  justify-self: start;
 }

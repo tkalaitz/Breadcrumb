@@ -1,25 +1,28 @@
 import type { SpanSource } from "@breadcrumb/analytics";
-import type { Annotation, PolicyTier } from "@breadcrumb/protocol";
+import type { Annotation } from "@breadcrumb/protocol";
 
 export type SourceKey = SpanSource | "annotated";
 
 export const SOURCE_INFO: Record<SourceKey, { label: string; hint: string }> = {
-  typed: { label: "Typed", hint: "Typed on a keyboard, one character at a time." },
-  dictation: { label: "Dictated", hint: "Entered with Breadcrumb's dictation button." },
-  burst: { label: "Text burst", hint: "Several characters at once without pasting, for example system dictation or a text expander." },
-  ime: { label: "Input method", hint: "Composed with an input method (IME), for example for Chinese, Japanese or accented letters." },
-  autocorrect: { label: "Autocorrect", hint: "A spellcheck or autocorrect replacement." },
-  replace: { label: "Find and replace", hint: "Replacement text you entered in find and replace." },
+  typed: { label: "Typed", hint: "Text typed on a keyboard, one character at a time." },
+  dictation: { label: "Dictated", hint: "Text entered with the Breadcrumb dictation button." },
+  burst: {
+    label: "Entered all at once",
+    hint: "Several words that arrived at one time, without a paste. Examples are computer dictation and text expanders.",
+  },
+  ime: { label: "Input method", hint: "Text composed with an input method (IME), for example for Chinese, Japanese or accented letters." },
+  autocorrect: { label: "Autocorrect", hint: "Text from a spellcheck or autocorrect replacement." },
+  replace: { label: "Find-and-replace text", hint: "Text entered in find and replace." },
   block: {
     label: "Added in one block",
-    hint: "Several words arrived at once, and the document's history doesn't record how: a paste, voice typing, a suggestion, or text drafted elsewhere.",
+    hint: "Several words that arrived at one time. The edit history does not show how. It can be a paste, voice typing, an accepted suggestion or text from a different app.",
   },
-  "paste-internal": { label: "Moved within draft", hint: "Pasted from text copied out of this draft." },
-  "paste-external": { label: "Pasted from elsewhere", hint: "Pasted or dropped in from outside this draft." },
-  annotated: { label: "You added context", hint: "Text you've described, such as a quotation or an assistive tool." },
-  undo: { label: "Undo", hint: "Restored by undo." },
-  redo: { label: "Redo", hint: "Restored by redo." },
-  private: { label: "Private session", hint: "Written in a session you kept private." },
+  "paste-internal": { label: "Moved within draft", hint: "Text copied from one part of this draft and pasted into a different part." },
+  "paste-external": { label: "Pasted from elsewhere", hint: "Text pasted or dragged into this draft from a different document or app." },
+  annotated: { label: "Context added", hint: "Text with context from the writer, for example a quotation or text from an assistive tool." },
+  undo: { label: "Undo", hint: "Text restored by undo." },
+  redo: { label: "Redo", hint: "Text restored by redo." },
+  private: { label: "Private session", hint: "Text from a session that the writer kept private." },
 };
 
 export const SOURCE_ORDER: SourceKey[] = [
@@ -38,20 +41,22 @@ export const SOURCE_ORDER: SourceKey[] = [
   "private",
 ];
 
-/** Sources drawn in the draft when "Show sources" is on. Ordinary typing stays unmarked. */
-export const HIGHLIGHTED: ReadonlySet<SourceKey> = new Set(["dictation", "burst", "ime", "paste-internal", "paste-external", "annotated"]);
+/**
+ * The text-sources chart shows five groups at most: one hue for text typed in the Doc, ink for pastes from
+ * elsewhere, and greys for the rest. The smaller sources share "Other", and its tip lists them.
+ */
+export type SourceGroup = "typed" | "paste-external" | "block" | "annotated" | "other";
+
+export const GROUP_ORDER: readonly SourceGroup[] = ["typed", "paste-external", "block", "annotated", "other"];
+
+export function groupOf(key: SourceKey): SourceGroup {
+  return key === "typed" || key === "paste-external" || key === "block" || key === "annotated" ? key : "other";
+}
 
 export const ANNOTATION_KIND_INFO: Record<Annotation["kind"], { label: string; hint: string }> = {
-  quotation: { label: "Quotation", hint: "Words from a source, which you'll cite." },
-  "my-own-notes": { label: "My own notes", hint: "Something you wrote elsewhere first, like notes or an outline." },
-  "assistive-tool": { label: "Assistive tool", hint: "Dictation, word prediction or another tool you rely on." },
-  "ai-assisted": { label: "AI-assisted", hint: "Covered by your AI disclosure for this assignment." },
+  quotation: { label: "Quotation", hint: "Words from a source that you will cite." },
+  "my-own-notes": { label: "My own notes", hint: "Text that you wrote first in a different place, for example notes or an outline." },
+  "assistive-tool": { label: "Assistive tool", hint: "Dictation, word prediction or a different tool that you need." },
+  "ai-assisted": { label: "AI-assisted", hint: "AI use that your disclosure for this assignment includes." },
   other: { label: "Something else", hint: "Explain in the note." },
-};
-
-export const POLICY_LABEL: Record<PolicyTier, string> = {
-  none: "No AI use",
-  limited: "Limited AI use",
-  "permitted-with-disclosure": "AI allowed with disclosure",
-  open: "Open AI use",
 };

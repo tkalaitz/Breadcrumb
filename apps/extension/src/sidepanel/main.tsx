@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { chromeBridge, inExtension } from "./bridge";
+// Geist ships with the extension: the panel loads nothing from other servers.
+import "@fontsource-variable/geist";
 import "@breadcrumb/ui/ui.css";
 import "./panel.css";
 

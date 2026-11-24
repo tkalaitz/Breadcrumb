@@ -41,12 +41,12 @@ export interface VerificationReport {
 }
 
 const LABELS: Record<CheckId, string> = {
-  format: "Bundle format",
+  format: "File format",
   signature: "Signature",
-  structure: "Session records",
-  timeline: "Tamper-evident timeline",
-  replay: "Edit history replays",
-  "final-text": "Submitted text matches history",
+  structure: "Session summary",
+  timeline: "Complete timeline",
+  replay: "Edit history",
+  "final-text": "Submitted text",
   anchoring: "Independent timestamp",
 };
 
@@ -63,13 +63,13 @@ export async function verifyBundle(input: unknown): Promise<VerificationReport> 
   if (!parsed.success) {
     return {
       ok: false,
-      checks: [check("format", "fail", `This file is not a valid Breadcrumb bundle.\n${z.prettifyError(parsed.error)}`)],
+      checks: [check("format", "fail", `This file isn't a Breadcrumb record.\n${z.prettifyError(parsed.error)}`)],
       sessions: [],
     };
   }
   const bundle = parsed.data;
   const { payload } = bundle;
-  const checks: Check[] = [check("format", "pass", "This is a Breadcrumb bundle, version 1.")];
+  const checks: Check[] = [check("format", "pass", "This is a Breadcrumb record (version 1).")];
 
   const signatureOk = await verifyMessage(payload.signer.publicKeyJwk, canonicalize(payload), bundle.signature);
   checks.push(
@@ -80,7 +80,7 @@ export async function verifyBundle(input: unknown): Promise<VerificationReport> 
           `Signed by ${payload.signer.displayName || "an unnamed writer"} with key ${keyFingerprint(payload.signer.publicKeyJwk)}. ` +
             "The key shows which browser signed it, not who the writer is.",
         )
-      : check("signature", "fail", "The signature doesn't match. The bundle was changed after sealing, or signed with a different key."),
+      : check("signature", "fail", "The signature doesn't match. The record was changed after it was sealed, or was signed with a different key."),
   );
 
   const structureIssues = checkStructure(bundle);
@@ -157,7 +157,7 @@ function checkStructure(bundle: Bundle): string[] {
   const { sessions } = bundle;
   const summaries = bundle.payload.sessionSummaries;
   if (sessions.length !== summaries.length) {
-    issues.push(`The bundle has ${sessions.length} sessions but the signed summary lists ${summaries.length}.`);
+    issues.push(`The record has ${sessions.length} sessions but the signed summary lists ${summaries.length}.`);
     return issues;
   }
 

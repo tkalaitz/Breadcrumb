@@ -11,10 +11,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -p .",
     "seed": "tsx scripts/seed.ts",
-    "dev": "npm run dev -w @breadcrumb/web",
-    "build": "npm run build -w @breadcrumb/web",
-    "build:extension": "npm run build -w @breadcrumb/extension",
-    "dev:extension": "npm run dev -w @breadcrumb/extension"
+    "dev": "npm run dev -w @breadcrumb/extension",
+    "build": "npm run build -w @breadcrumb/extension"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

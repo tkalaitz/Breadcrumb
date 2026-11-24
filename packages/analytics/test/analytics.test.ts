@@ -65,7 +65,7 @@ describe("conversation prompts", () => {
     const { prompts } = analyze(viewsFromEvents(base));
     expect(prompts).toHaveLength(1);
     expect(prompts[0]!.rule).toBe("large-external-paste");
-    expect(prompts[0]!.message).toBe("¶2 includes a 60-word passage added in one paste. Where did it come from?");
+    expect(prompts[0]!.message).toBe("Paragraph 2 includes a pasted passage of 60 words. What is its source?");
     expect(prompts[0]!.anchor).toMatchObject({ type: "text", from: 10, to: 10 + passage.length });
   });
 
@@ -87,7 +87,9 @@ describe("conversation prompts", () => {
       disclosure: { policyTier: "limited", usedAI: true, tasks: ["brainstorming", "drafting-text"], tools: [{ name: "Claude" }] },
     });
     expect(prompts.map((p) => p.rule)).toEqual(["disclosure-outside-policy"]);
-    expect(prompts[0]!.message).toContain("drafting-text");
+    expect(prompts[0]!.message).toBe(
+      "Your AI disclosure includes drafting text. The assignment policy does not list this use as allowed. How did you use AI for it?",
+    );
   });
 });
 
@@ -134,7 +136,7 @@ describe("imported histories (blocks)", () => {
     const { prompts, ledger } = analyze(viewsFromEvents(blockEvents(2)));
     expect(ledger.map((e) => e.src)).toEqual(["block", "block"]);
     expect(prompts.map((p) => p.rule)).toEqual(["large-block", "large-block"]);
-    expect(prompts[0]!.message).toBe("¶1 was added as one 60-word block. Where was it drafted?");
+    expect(prompts[0]!.message).toBe("Paragraph 1 arrived as one block of 60 words. Where did you draft it?");
     expect(prompts.some((p) => /paste/i.test(p.message))).toBe(false);
   });
 
@@ -142,7 +144,7 @@ describe("imported histories (blocks)", () => {
     const { prompts } = analyze(viewsFromEvents(blockEvents(6)));
     expect(prompts).toHaveLength(1);
     expect(prompts[0]!.rule).toBe("large-blocks-summary");
-    expect(prompts[0]!.message).toMatch(/^100% of this text arrived in large blocks \(6 passages/);
+    expect(prompts[0]!.message).toMatch(/^100% of this text arrived in large blocks: 6 passages/);
   });
 
   it("doesn't list short blocks in the ledger", () => {

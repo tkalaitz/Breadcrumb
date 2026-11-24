@@ -1,4 +1,18 @@
 import { makeTextAnchor, type AiTask, type CommentAnchor, type Disclosure, type PolicyTier } from "@breadcrumb/protocol";
+
+/** Plain-language names for AI tasks, for prompt text. */
+export const AI_TASK_LABEL: Record<AiTask, string> = {
+  brainstorming: "brainstorming",
+  outlining: "outlining",
+  research: "research",
+  "feedback-on-draft": "feedback on a draft",
+  "grammar-proofreading": "grammar and proofreading",
+  translation: "translation",
+  "drafting-text": "drafting text",
+  other: "other tasks",
+};
+
+const listFormat = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 import type { Span, SpanSource } from "./authorship";
 import type { PasteEntry } from "./ledger";
 import type { RevisionRhythm } from "./rhythm";
@@ -6,7 +20,11 @@ import { countWords, paragraphNumber } from "./util";
 
 export type PromptRule = "large-external-paste" | "large-block" | "large-blocks-summary" | "single-sitting" | "disclosure-outside-policy";
 
-/** A neutral question for the writer and reviewer to discuss. Never a verdict. */
+/**
+ * A neutral question for the writer and reviewer to discuss. Never a verdict.
+ * Messages are addressed to the writer ("you"), so they read the same in both views:
+ * the writer sees questions a reviewer might ask them; a reviewer sees questions to ask the writer.
+ */
 export interface ConversationPrompt {
   id: string;
   rule: PromptRule;
@@ -67,7 +85,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
     prompts.push({
       id: `large-external-paste:${entry.seq}`,
       rule: "large-external-paste",
-      message: `¶${paragraphNumber(finalText, from)} includes a ${words}-word passage added in one paste. Where did it come from?`,
+      message: `Paragraph ${paragraphNumber(finalText, from)} includes a pasted passage of ${words} words. What is its source?`,
       anchor: makeTextAnchor(finalText, from, to),
     });
   }
@@ -93,7 +111,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
     prompts.push({
       id: "large-blocks-summary",
       rule: "large-blocks-summary",
-      message: `${share}% of this text arrived in large blocks (${blocks.length} passages of 40+ words). If you drafted it somewhere else, a short note helps your reader.`,
+      message: `${share}% of this text arrived in large blocks: ${blocks.length} passages of 40 or more words. Did you draft this text in a different place?`,
       anchor: { type: "general" },
     });
   } else {
@@ -101,7 +119,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
       prompts.push({
         id: `large-block:${b.entry.seq}`,
         rule: "large-block",
-        message: `¶${paragraphNumber(finalText, b.from)} was added as one ${b.words}-word block. Where was it drafted?`,
+        message: `Paragraph ${paragraphNumber(finalText, b.from)} arrived as one block of ${b.words} words. Where did you draft it?`,
         anchor: makeTextAnchor(finalText, b.from, b.to),
       });
     }
@@ -119,7 +137,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
         prompts.push({
           id: `single-sitting:${session}`,
           rule: "single-sitting",
-          message: "Most of this piece was written in one sitting with little revision. How did you plan it?",
+          message: "You wrote most of this text in one sitting, with little revision. How did you plan it?",
           anchor: { type: "process", sessionIndex: session },
         });
       }
@@ -135,7 +153,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
       prompts.push({
         id: "disclosure-outside-policy",
         rule: "disclosure-outside-policy",
-        message: `The disclosure mentions ${outside.join(", ")}, which this assignment doesn't list as permitted. Worth talking through how it was used.`,
+        message: `Your AI disclosure includes ${listFormat.format(outside.map((t) => AI_TASK_LABEL[t]))}. The assignment policy does not list ${outside.length > 1 ? "these uses" : "this use"} as allowed. How did you use AI for ${outside.length > 1 ? "them" : "it"}?`,
         anchor: { type: "general" },
       });
     }

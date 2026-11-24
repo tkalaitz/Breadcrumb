@@ -3,9 +3,11 @@ import type { Analysis, PasteEntry, SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
 import { countWords } from "@breadcrumb/analytics";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
-import { ANNOTATION_KIND_INFO, SOURCE_INFO, SOURCE_ORDER, type SourceKey } from "./sources";
+import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceGroup, type SourceKey } from "./sources";
 import type { AnnotationTarget } from "./AnnotationDialog";
 import { Heatmap } from "./Heatmap";
+import { Trail } from "./Trail";
+import { Term, TipHeading, type TipContent } from "./Tooltip";
 
 export type Perspective = "writer" | "reviewer";
 
@@ -16,8 +18,10 @@ interface Props {
   onAnnotate?: (target: AnnotationTarget) => void;
   /** Whose eyes: the writer's own process, or someone reviewing it. Changes wording, never the data. */
   perspective?: Perspective;
-  /** Replaces the default note under the title (who can see this, where it comes from). */
-  note?: ReactNode;
+  /** The tip beside the title: who can see this view and where its data comes from. */
+  about: TipContent;
+  /** A short status at the end of the title row, for example where the data came from. */
+  badge?: ReactNode;
   /** Shown under the note, before the statistics. */
   children?: ReactNode;
 }
@@ -28,6 +32,16 @@ const LEDGER_LABEL: Record<PasteEntry["src"], { title: string; short: string; su
   block: { title: "Added in one block", short: "One block", suggested: "my-own-notes" },
 };
 
+/** Wraps an excerpt in quotation marks, unless it already starts with one (a pasted quotation, say). */
+function quoted(text: string): string {
+  return /^[“"‘']/.test(text) ? text : `“${text}”`;
+}
+
+const BLOCK_TIP = [
+  "“One block” means that several words arrived at one time, and the edit history does not show how.",
+  "Breadcrumb uses the word “paste” only when it recorded a paste.",
+];
+
 /** Long imported histories can have hundreds of entries; show the first few and let the writer expand. */
 const LEDGER_PREVIEW = 8;
 
@@ -37,22 +51,23 @@ function Ledger({ ledger, onAnnotate }: { ledger: PasteEntry[]; onAnnotate?: (se
   const multiDay = ledger.length > 1 && formatDay(ledger[0]!.t) !== formatDay(ledger[ledger.length - 1]!.t);
   const shown = expanded ? ledger : ledger.slice(0, LEDGER_PREVIEW);
   return (
-    <div className="panel-section">
-      <h3>{hasBlocks ? "Pastes and large additions" : "Pastes"}</h3>
+    <div className="card">
+      <TipHeading className="card-title" tip={hasBlocks ? BLOCK_TIP : null} label="About one block">
+        {hasBlocks ? "Pastes and large additions" : "Pastes"}
+      </TipHeading>
       {ledger.length === 0 ? (
-        <p className="muted small">Nothing pasted yet.</p>
+        <p className="muted">Nothing pasted yet.</p>
       ) : (
         <>
-          {hasBlocks && (
-            <p className="muted small">“One block” means several words arrived at once and the history doesn't say how. It isn't a paste unless one was seen.</p>
-          )}
           <table className="data-table ledger">
             <caption className="sr-only">Pastes and large additions to this draft</caption>
             <thead>
               <tr>
                 <th scope="col">When</th>
                 <th scope="col">What</th>
-                <th scope="col">In draft</th>
+                <th scope="col">
+                  <Term tip="The percentage of this text that is still in the draft.">Kept</Term>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -60,11 +75,11 @@ function Ledger({ ledger, onAnnotate }: { ledger: PasteEntry[]; onAnnotate?: (se
                 <tr key={e.seq}>
                   <td>
                     {multiDay && <div className="small">{formatDay(e.t)}</div>}
-                    {formatTime(e.t)}
+                    <span className="nowrap">{formatTime(e.t)}</span>
                     <div className="muted small">{LEDGER_LABEL[e.src].short}</div>
                   </td>
                   <td>
-                    <div className="excerpt">“{e.excerpt}”</div>
+                    <div className="excerpt">{quoted(e.excerpt)}</div>
                     <div className="muted small">{plural(e.words, "word")}</div>
                     {e.annotation ? (
                       <AnnotationChip annotation={e.annotation} onEdit={onAnnotate && (() => onAnnotate(e.seq))} />
@@ -82,7 +97,7 @@ function Ledger({ ledger, onAnnotate }: { ledger: PasteEntry[]; onAnnotate?: (se
             </tbody>
           </table>
           {ledger.length > LEDGER_PREVIEW && (
-            <button type="button" className="link-button" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+            <button type="button" className="link-button card-more" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
               {expanded ? "Show fewer" : `Show all ${ledger.length}`}
             </button>
           )}
@@ -97,6 +112,7 @@ function sessionSeqs(v: SessionView): [number, number] {
 }
 
 function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit?: (() => void) | undefined }) {
+  const text = [ANNOTATION_KIND_INFO[annotation.kind].label, annotation.citation, annotation.note].filter(Boolean).join(" · ");
   const content = (
     <>
       <span className="annotation-kind">{ANNOTATION_KIND_INFO[annotation.kind].label}</span>
@@ -105,7 +121,8 @@ function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit
     </>
   );
   return onEdit ? (
-    <button type="button" className="annotation-chip" onClick={onEdit}>
+    // The name says what the button does and keeps the visible text (WCAG 2.5.3).
+    <button type="button" className="annotation-chip" onClick={onEdit} aria-label={`Edit context: ${text}`}>
       {content}
     </button>
   ) : (
@@ -113,35 +130,59 @@ function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit
   );
 }
 
-export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = "writer", note, children }: Props) {
+/** How many sessions show before "Show all". */
+const SESSION_PREVIEW = 5;
+
+/** The panel's first line: the facts a reader needs before anything else, from this Doc's own history. */
+function findingOf(words: number, sessions: number, days: number, groups: { key: SourceGroup; chars: number }[], total: number): string {
+  const first = `${plural(words, "word")}, written in ${plural(sessions, "session")} on ${plural(days, "day")}.`;
+  const lead = groups.filter((g) => g.key !== "other").sort((a, b) => b.chars - a.chars)[0];
+  if (!lead || !total) return first;
+  const share = percent(lead.chars, total);
+  const second = {
+    typed: `${share} of the text was typed in this Doc.`,
+    "paste-external": `${share} of the text was pasted from elsewhere.`,
+    block: `${share} of the text arrived in large blocks.`,
+    annotated: `${share} of the text has context from the writer.`,
+    other: "",
+  }[lead.key];
+  return `${first} ${second}`;
+}
+
+export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = "writer", about, badge, children }: Props) {
   const reviewer = perspective === "reviewer";
   const title = reviewer ? "Writing process" : "Your process";
-  const header = (
-    <>
-      <h2 id="process-title" className="panel-title">
-        {title}
-      </h2>
-      {note ?? <PrivacyNote />}
-      {children}
-    </>
+  const [allSessions, setAllSessions] = useState(false);
+  const heading = (
+    <TipHeading as="h2" id="process-title" className="panel-title" tip={about} end={badge}>
+      {title}
+    </TipHeading>
   );
   if (!analysis) {
     return (
       <section className="panel" aria-labelledby="process-title">
-        {header}
-        <p className="muted">
-          {reviewer ? "There's no writing in this Doc yet." : "Start writing. Your sessions, revisions and sources will show up here as you go."}
-        </p>
+        {heading}
+        {children}
+        <p className="muted">No writing yet.</p>
       </section>
     );
   }
 
   const { pacing, rhythm, composition, ledger, prompts, views, text } = analysis;
-  const words = countWords(text);
-  const sources = SOURCE_ORDER.map((key) => ({
-    key,
-    chars: key === "annotated" ? composition.annotated : (composition.bySource[key as Exclude<SourceKey, "annotated">] ?? 0),
-  })).filter((s) => s.chars > 0);
+  const charsOf = (key: SourceKey) =>
+    key === "annotated" ? composition.annotated : (composition.bySource[key as Exclude<SourceKey, "annotated">] ?? 0);
+  const present = SOURCE_ORDER.map((key) => ({ key, chars: charsOf(key) })).filter((s) => s.chars > 0);
+  const groups = GROUP_ORDER.map((key) => {
+    const members = present.filter((s) => groupOf(s.key) === key);
+    return { key, members, chars: members.reduce((n, m) => n + m.chars, 0) };
+  }).filter((g) => g.chars > 0);
+  // "Other" with a single member is shown under that member's own name.
+  const groupLabel = (g: (typeof groups)[number]) =>
+    g.key !== "other" ? SOURCE_INFO[g.key].label : g.members.length === 1 ? SOURCE_INFO[g.members[0]!.key].label : "Other";
+  const groupTip = (g: (typeof groups)[number]) =>
+    g.key !== "other" || g.members.length === 1
+      ? SOURCE_INFO[g.members[0]!.key].hint
+      : ["Text that arrived in other ways:", g.members.map((m) => `${SOURCE_INFO[m.key].label} ${percent(m.chars, composition.total)}`).join(", ") + "."];
 
   const pasteTarget = (seq: number): AnnotationTarget => {
     const entry = ledger.find((e) => e.seq === seq)!;
@@ -149,46 +190,52 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
     return {
       seqs: [seq, seq],
       title: `${label.title}, ${formatDateTime(entry.t)}`,
-      detail: `“${entry.excerpt}”`,
+      detail: quoted(entry.excerpt),
       suggested: label.suggested,
       ...(entry.annotation ? { existing: entry.annotation } : {}),
     };
   };
+  const sessions = allSessions ? pacing.sessions : pacing.sessions.slice(0, SESSION_PREVIEW);
 
   return (
     <section className="panel" aria-labelledby="process-title">
-      {header}
+      {heading}
+      <p className="finding">{findingOf(countWords(text), views.length, pacing.days.length, groups, composition.total)}</p>
+      {children}
 
-      <dl className="stats">
-        <div>
-          <dt>Words</dt>
-          <dd>{formatNumber(words)}</dd>
+      <div className="card">
+        <h3 className="card-title">Text sources</h3>
+        <div className="composition-bar" aria-hidden="true">
+          {groups.map((g) => (
+            <span key={g.key} className={`seg-${g.key}`} style={{ flexGrow: g.chars }} />
+          ))}
         </div>
-        <div>
-          <dt>Sessions</dt>
-          <dd>{views.length}</dd>
-        </div>
-        <div>
-          <dt>Active time</dt>
-          <dd>{formatDuration(pacing.totalActiveMs)}</dd>
-        </div>
-        <div>
-          <dt>Revision</dt>
-          <dd title="Characters deleted for every 100 added">
-            {Math.round(rhythm.deletionRatio * 100)}
-            <span className="unit"> cut per 100 added</span>
-          </dd>
-        </div>
-      </dl>
+        <ul className="composition-list">
+          {groups.map((g) => (
+            <li key={g.key}>
+              <i className={`swatch seg-${g.key}`} aria-hidden="true" />
+              <span>
+                <Term tip={groupTip(g)}>{groupLabel(g)}</Term>
+              </span>
+              <span className="num">{percent(g.chars, composition.total)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {prompts.length > 0 && (
-        <div className="panel-section">
-          <h3>{reviewer ? "Questions to ask the writer" : "Questions a reader might ask"}</h3>
-          <p className="muted small">
-            {reviewer
-              ? "These aren't findings. They're places where asking the writer is worth more than guessing."
-              : "These aren't problems. They're places where a sentence of context helps your reader."}
-          </p>
+        <div className="card">
+          <TipHeading
+            className="card-title"
+            label="About these questions"
+            tip={
+              reviewer
+                ? ["These questions are not findings.", "At these places, it is better to ask the writer than to guess."]
+                : ["These questions are not problems.", "At these places, a sentence of context helps your reviewer."]
+            }
+          >
+            {reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}
+          </TipHeading>
           <ul className="prompt-list">
             {prompts.map((p) => {
               const pasteSeq = p.rule === "large-external-paste" || p.rule === "large-block" ? Number(p.id.split(":")[1]) : null;
@@ -207,30 +254,23 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
         </div>
       )}
 
-      <div className="panel-section">
-        <h3>Where the text came from</h3>
-        <div className="composition-bar" aria-hidden="true">
-          {sources.map((s) => (
-            <span key={s.key} className={`bar-${s.key}`} style={{ flexGrow: s.chars }} />
-          ))}
-        </div>
-        <ul className="composition-list">
-          {sources.map((s) => (
-            <li key={s.key} title={SOURCE_INFO[s.key].hint}>
-              <i className={`swatch bar-${s.key}`} aria-hidden="true" />
-              <span>{SOURCE_INFO[s.key].label}</span>
-              <span className="num">{percent(s.chars, composition.total)}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
       <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} />
 
-      <div className="panel-section">
-        <h3>Sessions</h3>
+      <div className="card">
+        <TipHeading
+          className="card-title"
+          tip="A new session starts after a break of 10 minutes or more."
+          end={
+            <Term tip={["The time spent writing.", "Breadcrumb does not count pauses of 2 minutes or more."]}>
+              {formatDuration(pacing.totalActiveMs)} active
+            </Term>
+          }
+        >
+          Sessions
+        </TipHeading>
+        <Trail sessions={pacing.sessions} />
         <ol className="session-list">
-          {pacing.sessions.map((s) => {
+          {sessions.map((s) => {
             const view = views[s.index]!;
             const seqs = sessionSeqs(view);
             const existing = annotations.find((a) => a.seqs[0] === seqs[0] && a.seqs[1] === seqs[1]);
@@ -244,24 +284,24 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
             return (
               <li key={s.index} className="session">
                 <div className="session-head">
-                  <strong>Session {s.index + 1}</strong>
-                  <span className="muted">{formatDay(s.start)}</span>
+                  <span className="session-name">Session {s.index + 1}</span>
+                  <span className="muted small">{formatDay(s.start)}</span>
                 </div>
                 <div className="session-meta">
                   <span>
                     {formatTime(s.start)}–{formatTime(s.end)}
                   </span>
                   <span>{formatDuration(s.activeMs ?? 0)} active</span>
-                  <span className="delta">
-                    <span className="added">+{formatNumber(s.added)}</span> <span className="deleted">−{formatNumber(s.deleted)}</span>
+                  <span>
+                    +{formatNumber(s.added)} −{formatNumber(s.deleted)}
                   </span>
                 </div>
                 {existing ? (
                   <AnnotationChip annotation={existing} onEdit={onAnnotate && (() => onAnnotate(target))} />
                 ) : (
                   onAnnotate && (
-                    <button type="button" className="link-button" onClick={() => onAnnotate(target)}>
-                      Add context for this session
+                    <button type="button" className="link-button" onClick={() => onAnnotate(target)} aria-label={`Add context for session ${s.index + 1}`}>
+                      Add context
                     </button>
                   )
                 )}
@@ -269,26 +309,26 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
             );
           })}
         </ol>
+        {pacing.sessions.length > SESSION_PREVIEW && (
+          <button type="button" className="link-button card-more" onClick={() => setAllSessions((v) => !v)} aria-expanded={allSessions}>
+            {allSessions ? "Show fewer" : `Show all ${pacing.sessions.length}`}
+          </button>
+        )}
       </div>
 
-      <div className="panel-section">
-        <h3>Revision map</h3>
-        <p className="muted small">
-          {reviewer
-            ? "Each mark is an edit. Left to right is writing time. Top to bottom is the draft from start to end. Marks that return to higher rows later show the writer going back to revise."
-            : "Each mark is an edit. Left to right is your writing time. Top to bottom is your draft from start to end. Marks that return to higher rows later mean you went back and revised."}
-        </p>
+      <div className="card">
+        <TipHeading
+          className="card-title"
+          tip={[
+            "Each mark is one edit. Left to right is writing time. Top to bottom is the draft, from start to end.",
+            reviewer ? "Later marks in higher rows show that the writer revised earlier text." : "Later marks in higher rows show that you revised earlier text.",
+          ]}
+          end={<Term tip="The number of characters deleted for each 100 characters added.">{Math.round(rhythm.deletionRatio * 100)} deleted per 100 added</Term>}
+        >
+          Revision map
+        </TipHeading>
         <Heatmap data={analysis.heatmap} />
       </div>
     </section>
-  );
-}
-
-function PrivacyNote() {
-  return (
-    <p className="privacy-note">
-      Only you can see this while you draft. Everything stays in this browser. If you submit, your reader sees these same views and
-      nothing more.
-    </p>
   );
 }
