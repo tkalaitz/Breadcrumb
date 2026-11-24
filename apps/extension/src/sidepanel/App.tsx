@@ -29,6 +29,7 @@ import {
 import type { DocInfo } from "../messages";
 import { NotConnectedError, type Bridge } from "./bridge";
 import { loadAnnotations, loadImport, loadViewAs, saveAnnotations, saveImport, saveViewAs } from "./store";
+import { usePointer } from "./pointer";
 import { ViewAsSwitch } from "./ViewAsSwitch";
 
 const CHUNK = 500;
@@ -188,10 +189,10 @@ export function App({ bridge }: { bridge: Bridge }) {
       </Shell>
     );
   }
-  return <DocView key={view.info.docId} view={view} onRetry={retry} />;
+  return <DocView key={view.info.docId} view={view} bridge={bridge} onRetry={retry} />;
 }
 
-function DocView({ view, onRetry }: { view: Extract<View, { kind: "doc" }>; onRetry: () => void }) {
+function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" }>; bridge: Bridge; onRetry: () => void }) {
   const { info, state, sync, version } = view;
   const tabs = useMemo(() => orderedTabs(state), [state, version]);
   const scope = tabs.length > 1 ? "tab" : "Doc";
@@ -225,6 +226,7 @@ function DocView({ view, onRetry }: { view: Extract<View, { kind: "doc" }>; onRe
   const reading = sync.phase === "reading";
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [annotating, setAnnotating] = useState<AnnotationTarget | null>(null);
+  const pointer = usePointer(bridge, view.tabId, tab?.id ?? null);
   useEffect(() => {
     if (reading || !tab) return;
     const id = setTimeout(() => setAnalysis(tab.events.length ? analyze(viewsFromEvents(tab.events), { annotations }) : null), 0);
@@ -281,11 +283,17 @@ function DocView({ view, onRetry }: { view: Extract<View, { kind: "doc" }>; onRe
               </span>
             )
           }
+          locate={pointer.locate}
           {...(reviewer ? {} : { onAnnotate: setAnnotating })}
         >
           {tab && <Contributors state={state} tab={tab} signedInUser={info.signedInUser} reviewer={reviewer} scope={scope} />}
         </ProcessPanel>
       )}
+
+      {pointer.line}
+      <span className="sr-only" role="status">
+        {pointer.announcement}
+      </span>
 
       <AnnotationDialog
         target={annotating}

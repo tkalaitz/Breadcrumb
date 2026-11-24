@@ -4,7 +4,49 @@ import type { ChangelogEntry, DocsSignal } from "@breadcrumb/gdocs";
 export type PanelRequest =
   | { type: "bc:info" }
   | { type: "bc:latest"; hint: number }
-  | { type: "bc:range"; start: number; end: number };
+  | { type: "bc:range"; start: number; end: number }
+  | HighlightRequest
+  | { type: "bc:line"; at: LineHeight }
+  | { type: "bc:clear" };
+
+/**
+ * Where the panel's half of the line meets the page: the height of the panel item.
+ * `screenY` is the item's height on the screen, when the panel has learned where it sits from the pointer; the page
+ * turns it into its own coordinates the same way. Until both sides know, `fromBottom` (the item's distance from the
+ * bottom of the panel) is the fallback, on the assumption that the panel and the page end at the same place.
+ * `dpr` is the panel's devicePixelRatio, so a page zoomed differently from the panel still lines up.
+ */
+export interface LineHeight {
+  screenY: number | null;
+  fromBottom: number;
+  dpr: number;
+}
+
+/**
+ * Point at a passage in the Doc: scroll to it, highlight it, and draw a line from it to the panel's edge.
+ * `from`/`to`/`total` place it in the tab's text, so the page knows roughly where to look.
+ */
+export interface HighlightRequest {
+  type: "bc:highlight";
+  quote: string;
+  from: number;
+  to: number;
+  total: number;
+  docsTab: string | null;
+  at: LineHeight;
+}
+
+export interface HighlightResult {
+  found: boolean;
+  /**
+   * "other-tab": the Doc shows a different Docs tab. "missing": the passage isn't in the Doc as written now.
+   * "reload": the Doc was opened before Breadcrumb was installed or updated, so it can't point at text yet.
+   */
+  reason?: "other-tab" | "missing" | "reload";
+}
+
+/** Messages the content script sends to the side panel. */
+export type PageEvent = { type: "bc:cleared" };
 
 export interface DocInfo {
   docId: string;
@@ -21,7 +63,11 @@ export type PanelResponse<R extends PanelRequest> = R extends { type: "bc:info" 
   ? DocInfo
   : R extends { type: "bc:latest" }
     ? { latest: number }
-    : { changelog: ChangelogEntry[] };
+    : R extends { type: "bc:highlight" }
+      ? HighlightResult
+      : R extends { type: "bc:line" } | { type: "bc:clear" }
+        ? null
+        : { changelog: ChangelogEntry[] };
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 

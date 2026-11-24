@@ -164,3 +164,35 @@
 .sp-viewas-reset {
   justify-self: start;
 }
+
+/* The panel's half of the line to a passage in the Doc. It grows out of the item first; the page's half continues it. */
+.sp-link {
+  position: fixed;
+  left: 0;
+  z-index: 6;
+  height: 0;
+  border-top: 1.5px solid var(--data);
+  transform: translateY(-0.75px);
+  transform-origin: right center;
+  pointer-events: none;
+}
+.sp-link::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -3.75px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--data);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp-link {
+    animation: sp-link-in 160ms ease-out backwards;
+  }
+}
+@keyframes sp-link-in {
+  from {
+    transform: translateY(-0.75px) scaleX(0);
+  }
+}

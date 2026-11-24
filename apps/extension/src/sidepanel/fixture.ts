@@ -79,11 +79,19 @@ export function fixtureBridge(): Bridge {
           return { latest: doc.changelog.length } as never;
         case "bc:range":
           return { changelog: doc.changelog.filter((e) => e[3] >= req.start && e[3] <= req.end) } as never;
+        // There's no Doc page beside the simulated panel: pretend every passage is found, so the panel's half of the
+        // line can be seen. "?missing" shows the message for a passage that can't be found.
+        case "bc:highlight":
+          return (new URLSearchParams(location.search).has("missing") ? { found: false, reason: "missing" } : { found: true }) as never;
+        case "bc:line":
+        case "bc:clear":
+          return null as never;
       }
     },
     // Live paste signals are stored on the writer's computer, so a reviewer's browser has none.
     signals: async () => (signedInUser === WRITER ? doc.signals : []),
     onActiveTabChange: () => () => {},
+    onPageEvent: () => () => {},
     reloadTab: () => location.reload(),
   };
 }

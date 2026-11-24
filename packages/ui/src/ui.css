@@ -277,6 +277,84 @@ h3 {
   margin: 0;
 }
 
+/* Items that point at their passage in the Doc. Selected, they take the same mint tint as the passage. */
+.locate {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: calc(100% + 12px);
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.locate:hover {
+  background: var(--accent-soft);
+}
+.locate[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--data) 18%, transparent);
+}
+.locate-text {
+  flex: 1;
+  min-width: 0;
+}
+.locate-icon {
+  flex: none;
+  margin-top: 5px;
+  color: var(--text-2);
+}
+.locate:hover .locate-icon,
+.locate[aria-pressed="true"] .locate-icon {
+  color: var(--data);
+}
+.locate-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.ledger .locate.excerpt {
+  font-family: var(--font-prose);
+}
+/* In the pastes list the whole row responds and takes the tint; the excerpt button inside it stays plain.
+   The table runs 6px past the card's text edge on each side, so a tinted row has a little air while its text
+   stays in line with the rest of the card. */
+.data-table.ledger {
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+}
+.data-table.ledger th:first-child,
+.data-table.ledger td:first-child {
+  padding-left: 6px;
+}
+.data-table.ledger th:last-child,
+.data-table.ledger td:last-child {
+  padding-right: 6px;
+}
+.ledger tr[data-locate-row] {
+  cursor: pointer;
+}
+.ledger tr[data-locate-row]:hover td {
+  background: var(--accent-soft);
+}
+.ledger tr.is-located td,
+.ledger tr.is-located:hover td {
+  background: color-mix(in srgb, var(--data) 18%, transparent);
+}
+.ledger .locate,
+.ledger .locate:hover,
+.ledger .locate[aria-pressed="true"] {
+  background: none;
+}
+.ledger tr[data-locate-row]:hover .locate-icon,
+.ledger tr.is-located .locate-icon {
+  color: var(--data);
+}
+
 /* Text sources: a 100% bar with 2px seams, five parts at most, and the legend as a table. */
 .composition-bar {
   display: flex;
@@ -376,27 +454,74 @@ button.annotation-chip:hover {
   color: var(--text);
 }
 
-/* Sessions: the trail, then one row per session. */
-.trail {
+/* Sessions: text added and deleted per day, then one row per session. */
+.days {
   margin: 0 0 4px;
 }
-.trail svg {
+.days svg {
   display: block;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
-.trail-line {
-  stroke: var(--border);
-  stroke-width: 1;
-}
-.trail-dot {
+.days-added {
   fill: var(--data);
 }
-.trail-ends {
-  display: flex;
-  justify-content: space-between;
+.days-base {
+  stroke: var(--border-field);
+  stroke-width: 1;
+}
+.days-value {
+  font-size: 11px;
+  fill: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.days-axis {
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
   font-size: 12px;
   color: var(--text-2);
+}
+/* Each date sits under its column, kept inside the chart at both ends. */
+.days-axis span {
+  position: absolute;
+  top: 0;
+  width: 52px;
+  margin-left: -26px;
+  text-align: center;
+  white-space: nowrap;
+}
+.days-axis span:first-child:not(:last-child) {
+  margin-left: 0;
+  left: 0 !important;
+  text-align: left;
+}
+.days-axis span:last-child:not(:first-child) {
+  margin-left: 0;
+  left: auto !important;
+  right: 0;
+  text-align: right;
+}
+.days-axis-skip {
+  visibility: hidden;
+}
+.days-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.days-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.days-key .days-unit {
+  margin-left: auto;
 }
 .session-list {
   list-style: none;

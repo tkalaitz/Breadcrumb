@@ -6,7 +6,7 @@ import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, pe
 import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceGroup, type SourceKey } from "./sources";
 import type { AnnotationTarget } from "./AnnotationDialog";
 import { Heatmap } from "./Heatmap";
-import { Trail } from "./Trail";
+import { WritingDays } from "./WritingDays";
 import { Term, TipHeading, type TipContent } from "./Tooltip";
 
 export type Perspective = "writer" | "reviewer";
@@ -24,6 +24,56 @@ interface Props {
   badge?: ReactNode;
   /** Shown under the note, before the statistics. */
   children?: ReactNode;
+  /** Lets questions and pastes point at their passage in the Doc. Omit where there's no Doc beside the panel. */
+  locate?: LocateProps;
+}
+
+/** A passage the panel can point at: its text, and where it sits in the tab's text. */
+export interface LocateTarget {
+  id: string;
+  quote: string;
+  from: number;
+  to: number;
+  total: number;
+}
+
+export interface LocateProps {
+  onLocate: (target: LocateTarget, element: HTMLElement) => void;
+  /** The item whose passage is highlighted now. */
+  activeId: string | null;
+  /** Why the last item's passage couldn't be shown. */
+  note: { id: string; message: string } | null;
+}
+
+/**
+ * An item that points at its passage in the Doc: the whole item is the button. The small line-and-dot icon is the
+ * same mark that joins the item to the passage (the Doc is to the panel's left).
+ */
+function Locatable({ target, locate, className, children }: { target: LocateTarget | null; locate: LocateProps | undefined; className: string; children: ReactNode }) {
+  if (!target || !locate) return <div className={className}>{children}</div>;
+  const active = locate.activeId === target.id;
+  const note = locate.note?.id === target.id ? locate.note.message : null;
+  return (
+    <>
+      <button
+        type="button"
+        className={`locate ${className}`}
+        aria-pressed={active}
+        // The line joins the item's row when it has one (a paste), so it meets the row's edge, not the middle of it.
+        onClick={(e) => locate.onLocate(target, e.currentTarget.closest<HTMLElement>("[data-locate-row]") ?? e.currentTarget)}
+      >
+        <span className="locate-text">
+          {children}
+          <span className="sr-only"> Show in the Doc.</span>
+        </span>
+        <svg className="locate-icon" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
+          <path d="M1 5h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="13" cy="5" r="2.5" fill="currentColor" />
+        </svg>
+      </button>
+      {note && <p className="locate-note">{note}</p>}
+    </>
+  );
 }
 
 const LEDGER_LABEL: Record<PasteEntry["src"], { title: string; short: string; suggested: Annotation["kind"] }> = {
@@ -45,7 +95,17 @@ const BLOCK_TIP = [
 /** Long imported histories can have hundreds of entries; show the first few and let the writer expand. */
 const LEDGER_PREVIEW = 8;
 
-function Ledger({ ledger, onAnnotate }: { ledger: PasteEntry[]; onAnnotate?: (seq: number) => void }) {
+function Ledger({
+  ledger,
+  onAnnotate,
+  targetFor,
+  locate,
+}: {
+  ledger: PasteEntry[];
+  onAnnotate?: (seq: number) => void;
+  targetFor: (seq: number) => LocateTarget | null;
+  locate: LocateProps | undefined;
+}) {
   const [expanded, setExpanded] = useState(false);
   const hasBlocks = ledger.some((e) => e.src === "block");
   const multiDay = ledger.length > 1 && formatDay(ledger[0]!.t) !== formatDay(ledger[ledger.length - 1]!.t);
@@ -71,15 +131,31 @@ function Ledger({ ledger, onAnnotate }: { ledger: PasteEntry[]; onAnnotate?: (se
               </tr>
             </thead>
             <tbody>
-              {shown.map((e) => (
-                <tr key={e.seq}>
+              {shown.map((e) => {
+                const target = targetFor(e.seq);
+                const rowProps = target && locate
+                  ? {
+                      "data-locate-row": "",
+                      className: locate.activeId === target.id ? "is-located" : undefined,
+                      // A click anywhere in the row (except its other controls) points at the passage. The excerpt
+                      // stays the button, so keyboards and screen readers use it as before.
+                      onClick: (ev: React.MouseEvent<HTMLTableRowElement>) => {
+                        if ((ev.target as Element).closest("button, a, input")) return;
+                        ev.currentTarget.querySelector<HTMLButtonElement>(".locate")?.click();
+                      },
+                    }
+                  : {};
+                return (
+                <tr key={e.seq} {...rowProps}>
                   <td>
                     {multiDay && <div className="small">{formatDay(e.t)}</div>}
                     <span className="nowrap">{formatTime(e.t)}</span>
                     <div className="muted small">{LEDGER_LABEL[e.src].short}</div>
                   </td>
                   <td>
-                    <div className="excerpt">{quoted(e.excerpt)}</div>
+                    <Locatable target={targetFor(e.seq)} locate={locate} className="excerpt">
+                      {quoted(e.excerpt)}
+                    </Locatable>
                     <div className="muted small">{plural(e.words, "word")}</div>
                     {e.annotation ? (
                       <AnnotationChip annotation={e.annotation} onEdit={onAnnotate && (() => onAnnotate(e.seq))} />
@@ -93,7 +169,8 @@ function Ledger({ ledger, onAnnotate }: { ledger: PasteEntry[]; onAnnotate?: (se
                   </td>
                   <td className="num">{percent(e.surviving, e.chars)}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
           {ledger.length > LEDGER_PREVIEW && (
@@ -149,7 +226,7 @@ function findingOf(words: number, sessions: number, days: number, groups: { key:
   return `${first} ${second}`;
 }
 
-export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = "writer", about, badge, children }: Props) {
+export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = "writer", about, badge, children, locate }: Props) {
   const reviewer = perspective === "reviewer";
   const title = reviewer ? "Writing process" : "Your process";
   const [allSessions, setAllSessions] = useState(false);
@@ -196,6 +273,16 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
     };
   };
   const sessions = allSessions ? pacing.sessions : pacing.sessions.slice(0, SESSION_PREVIEW);
+  const promptTarget = (p: (typeof prompts)[number]): LocateTarget | null =>
+    p.anchor.type === "text" ? { id: `q:${p.id}`, quote: p.anchor.quote, from: p.anchor.from, to: p.anchor.to, total: text.length } : null;
+  // A paste's surviving text, from its first to its last remaining character.
+  const ledgerTarget = (seq: number): LocateTarget | null => {
+    const pieces = analysis.spans.filter((s) => s.seq === seq);
+    if (!pieces.length) return null;
+    const from = Math.min(...pieces.map((s) => s.start));
+    const to = Math.max(...pieces.map((s) => s.end));
+    return { id: `l:${seq}`, quote: text.slice(from, to), from, to, total: text.length };
+  };
 
   return (
     <section className="panel" aria-labelledby="process-title">
@@ -241,7 +328,9 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
               const pasteSeq = p.rule === "large-external-paste" || p.rule === "large-block" ? Number(p.id.split(":")[1]) : null;
               return (
                 <li key={p.id} className="prompt">
-                  <p>{p.message}</p>
+                  <Locatable target={promptTarget(p)} locate={locate} className="prompt-text">
+                    {p.message}
+                  </Locatable>
                   {pasteSeq !== null && onAnnotate && (
                     <button type="button" className="button button-small" onClick={() => onAnnotate(pasteTarget(pasteSeq))}>
                       Add context
@@ -254,7 +343,7 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
         </div>
       )}
 
-      <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} />
+      <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} targetFor={ledgerTarget} locate={locate} />
 
       <div className="card">
         <TipHeading
@@ -268,7 +357,7 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
         >
           Sessions
         </TipHeading>
-        <Trail sessions={pacing.sessions} />
+        <WritingDays sessions={pacing.sessions} />
         <ol className="session-list">
           {sessions.map((s) => {
             const view = views[s.index]!;

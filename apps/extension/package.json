@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build -c vite.content.config.ts"
+    "build": "vite build && vite build -c vite.content.config.ts && vite build -c vite.painted.config.ts"
   },
   "dependencies": {
     "@breadcrumb/analytics": "*",

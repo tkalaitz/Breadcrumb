@@ -1,6 +1,6 @@
 /// <reference types="chrome" />
 import type { DocsSignal } from "@breadcrumb/gdocs";
-import { DOC_URL, signalsKey, type PanelRequest, type PanelResponse, type Reply } from "../messages";
+import { DOC_URL, signalsKey, type PageEvent, type PanelRequest, type PanelResponse, type Reply } from "../messages";
 
 export interface ActiveTab {
   tabId: number;
@@ -14,6 +14,8 @@ export interface Bridge {
   request<R extends PanelRequest>(tabId: number, req: R): Promise<PanelResponse<R>>;
   signals(docId: string): Promise<DocsSignal[]>;
   onActiveTabChange(listener: () => void): () => void;
+  /** Events from the Doc's page, such as the reader putting a highlight away. */
+  onPageEvent(listener: (event: PageEvent) => void): () => void;
   reloadTab(tabId: number): void;
 }
 
@@ -54,6 +56,13 @@ export const chromeBridge: Bridge = {
       chrome.tabs.onUpdated.removeListener(onUpdated);
       chrome.windows.onFocusChanged.removeListener(listener);
     };
+  },
+  onPageEvent(listener) {
+    const onMessage = (message: unknown, sender: chrome.runtime.MessageSender) => {
+      if (sender.id === chrome.runtime.id && (message as PageEvent | undefined)?.type === "bc:cleared") listener(message as PageEvent);
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+    return () => chrome.runtime.onMessage.removeListener(onMessage);
   },
   reloadTab(tabId) {
     void chrome.tabs.reload(tabId);

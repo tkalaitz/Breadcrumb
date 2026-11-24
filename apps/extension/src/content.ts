@@ -7,7 +7,7 @@
  *    a paste from text that merely arrived in one block. The text itself is never stored.
  */
 import { findLatestRevision, matchHash, parseRevisionsResponse, parseSignedInUser, type DocsSignal } from "@breadcrumb/gdocs";
-import { DOC_URL, signalsKey, type DocInfo, type PanelRequest, type Reply } from "./messages";
+import { DOC_URL, signalsKey, type DocInfo, type HighlightResult, type PageEvent, type PanelRequest, type Reply } from "./messages";
 
 const MAX_SIGNALS = 2_000;
 const CHUNK_GUARD = 2_000; // never ask Docs for more than this many revisions at once
@@ -54,6 +54,14 @@ async function handle(req: PanelRequest): Promise<unknown> {
     }
     case "bc:latest":
       return { latest: await findLatestRevision(exists, req.hint) };
+    case "bc:highlight":
+      return highlight(req);
+    case "bc:line":
+      toPage({ type: "line", at: req.at });
+      return null;
+    case "bc:clear":
+      toPage({ type: "clear" });
+      return null;
     case "bc:range": {
       if (req.end < req.start || req.end - req.start >= CHUNK_GUARD) throw new Error("Breadcrumb asked Google Docs for a part of the edit history that is not valid. Try again.");
       const res = await loadRange(req.start, req.end);
@@ -63,6 +71,42 @@ async function handle(req: PanelRequest): Promise<unknown> {
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Pointing at passages: painted.ts runs in the page itself and does the finding and drawing.
+// ---------------------------------------------------------------------------
+
+let nextId = 1;
+const waiting = new Map<number, (r: HighlightResult) => void>();
+
+function toPage(req: object): void {
+  window.postMessage({ __bc: "request", req }, location.origin);
+}
+
+function highlight(req: Extract<PanelRequest, { type: "bc:highlight" }>): Promise<HighlightResult> {
+  if (document.documentElement.dataset.breadcrumbPainted !== "1") return Promise.resolve({ found: false, reason: "reload" });
+  const id = nextId++;
+  return new Promise((resolve) => {
+    waiting.set(id, resolve);
+    toPage({ ...req, type: "highlight", id });
+    // Searching a long Doc scrolls through it a screen at a time; give up well before the panel would.
+    setTimeout(() => waiting.delete(id) && resolve({ found: false, reason: "missing" }), 12_000);
+  });
+}
+
+window.addEventListener("message", (e) => {
+  if (e.source !== window || !e.data) return;
+  if (e.data.__bc === "result") {
+    const resolve = waiting.get(e.data.id);
+    waiting.delete(e.data.id);
+    resolve?.({ found: Boolean(e.data.found), ...(e.data.reason ? { reason: e.data.reason } : {}) });
+  } else if (e.data.__bc === "event" && e.data.type === "cleared") {
+    const event: PageEvent = { type: "bc:cleared" };
+    chrome.runtime.sendMessage(event).catch(() => {
+      /* the panel is closed */
+    });
+  }
+});
 
 chrome.runtime.onMessage.addListener((req: PanelRequest, sender, sendResponse: (r: Reply<unknown>) => void) => {
   if (sender.id !== chrome.runtime.id) return false;
