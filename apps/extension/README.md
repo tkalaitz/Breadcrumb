@@ -1,6 +1,6 @@
 # Breadcrumb for Google Docs (Chrome extension)
 
-Shows how the Google Doc in the current tab was written, in Chrome's side panel: a short summary, each paragraph's story, where the text came from, pastes and large additions, writing by day, and how the draft grew. Clicking a question, a paragraph or a paste highlights it in the Doc. Writers can add a comment to any paste, block or session. **Export report** (top of the panel, in both views) opens the whole analysis as printable pages; choose “Save as PDF” in the print dialog.
+Shows how the Google Doc in the current tab was written, in Chrome's side panel: a short summary, where the text came from (with a map of where it sits in the Doc), pasted text (and whether the writer left it unedited or revised it), writing by day, and how the draft grew. Clicking a question, a paragraph or a paste highlights it in the Doc. Writers can add a comment to any paste, block or session. **Export report** (top of the panel, in both views) opens the whole analysis as printable pages; choose “Save as PDF” in the print dialog.
 
 The first time a Doc is analyzed, a short tour points at each part of the panel, once for the writer's view and once for the reviewer's. **?** in the header plays it again. To see it again from the start in the dev page, add `?tour` to the URL.
 
@@ -29,6 +29,14 @@ There's no need to remove and reinstall the extension after a change. Either:
   - a change to anything else (the background worker, the manifest, or a script that runs in Docs) reloads Breadcrumb and then the open Google Docs tabs. Chrome may close the side panel; click the toolbar button to open it again.
 
   The development build is named "Breadcrumb for Google Docs (dev)" and asks a small server that `dev:chrome` runs on your computer (127.0.0.1:5199) for the build number. `npm run build` leaves all of this out. Run it before you share or publish the extension.
+
+## Share it
+
+```bash
+npm run package
+```
+
+This builds the release version and zips it with `INSTALL.txt` (as "How to install.txt") into `release/Breadcrumb-<version>.zip`. The version comes from `public/manifest.json`; raise it for each copy you share, so people can tell copies apart. It doesn't touch `dist/`, so a running `dev:chrome` carries on. People install the zip with **Load unpacked** in Chrome's developer mode.
 
 ## Writers and reviewers
 

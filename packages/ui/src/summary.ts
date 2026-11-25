@@ -3,8 +3,8 @@
  * paragraph by paragraph (or section by section). Rules only, no model: every sentence comes from a figure the panel
  * also shows. Like the questions, it states facts and open questions, never a verdict.
  */
-import type { Analysis, Span } from "@breadcrumb/analytics";
-import { countWords, paragraphNumber } from "@breadcrumb/analytics";
+import type { Analysis, PasteEntry, Span } from "@breadcrumb/analytics";
+import { countWords, excerpt, isGone, paragraphNumber } from "@breadcrumb/analytics";
 import { formatDuration, formatNumber, plural } from "./format";
 import { GROUP_ORDER, groupOf, SOURCE_INFO, type SourceGroup, type SourceKey } from "./sources";
 
@@ -277,6 +277,41 @@ export function passageTrait(p: Passage): Trait | null {
   if (!lead) return null;
   const total = p.sources.reduce((n, x) => n + x.chars, 0);
   return { key: lead.key, group: lead.key === "annotated" ? "annotated" : groupOf(lead.key), label: TRAIT[lead.key], share: total ? lead.chars / total : 0 };
+}
+
+/** What the writer did with pasted text: left it as it arrived, or changed some or all of it. */
+export type Outcome = "unedited" | "changed";
+
+/** At least this share still as it arrived counts as unedited. */
+export const UNEDITED_SHARE = 0.9;
+
+export function outcomeOf(e: PasteEntry): Outcome {
+  return !isGone(e) && e.surviving / e.chars >= UNEDITED_SHARE ? "unedited" : "changed";
+}
+
+/** The groups, in order, with a name and a line that says what each one means. */
+export const OUTCOME_INFO: Record<Outcome, { name: string; hint: string }> = {
+  unedited: { name: "Pasted and unedited", hint: "Still as it arrived, or nearly." },
+  changed: { name: "Pasted and revised or deleted", hint: "The writer changed some or all of it." },
+};
+export const OUTCOME_ORDER: readonly Outcome[] = ["unedited", "changed"];
+
+/** For a paste that is gone, when the writer deleted its text: "Deleted Fri, Jan 16 – Sun, Jan 18, over 3 sessions." */
+export function removedLine(e: PasteEntry, fmt: Formatters = defaultFormatters): string | null {
+  if (!e.cut) return null;
+  const [a, b] = [fmt.day(e.cut.first), fmt.day(e.cut.last)];
+  return `Deleted ${a === b ? `on ${a}` : `${a} – ${b}`}${e.cut.sessions > 1 ? `, over ${e.cut.sessions} sessions` : ""}.`;
+}
+
+/**
+ * What the writer wrote where a gone paste was, from the point where the paste stood: "¶4 “…in my own words…”", or
+ * null when nothing was.
+ */
+export function placeLine(e: PasteEntry, text: string): string | null {
+  if (!e.place) return null;
+  const { from, to, at } = e.place;
+  const mid = at > from && text.slice(from, at).trim() !== "";
+  return `¶${paragraphNumber(text, from)} “${mid ? "…" : ""}${excerpt(text.slice(mid ? at : from, to), 44)}”`;
 }
 
 /** One line under a passage, beside its tag: how big an all-at-once passage was, when, the next source, questions. */

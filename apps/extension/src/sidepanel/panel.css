@@ -193,6 +193,18 @@
   border-radius: 50%;
   background: var(--data);
 }
+.sp-link-caution {
+  border-top-color: var(--caution);
+}
+.sp-link-caution::after {
+  background: var(--caution);
+}
+.sp-link-paste {
+  border-top-color: var(--paste);
+}
+.sp-link-paste::after {
+  background: var(--paste);
+}
 @media (prefers-reduced-motion: no-preference) {
   .sp-link {
     animation: sp-link-in 160ms ease-out backwards;

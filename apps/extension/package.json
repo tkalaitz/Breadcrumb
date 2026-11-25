@@ -1,12 +1,13 @@
 {
   "name": "@breadcrumb/extension",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build -c vite.content.config.ts && vite build -c vite.painted.config.ts",
-    "dev:chrome": "node scripts/dev-chrome.mjs"
+    "dev:chrome": "node scripts/dev-chrome.mjs",
+    "package": "node scripts/package.mjs"
   },
   "dependencies": {
     "@breadcrumb/analytics": "*",

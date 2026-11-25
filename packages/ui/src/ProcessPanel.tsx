@@ -1,12 +1,21 @@
 import { useState, type ReactNode } from "react";
-import type { Analysis, PasteEntry, SessionView } from "@breadcrumb/analytics";
+import { isGone, passageOf, type Analysis, type PasteEntry, type SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
-import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceKey } from "./sources";
+import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceGroup, type SourceKey } from "./sources";
 import type { AnnotationTarget } from "./AnnotationDialog";
 import { DraftGrowth } from "./DraftGrowth";
 import { WritingDays } from "./WritingDays";
-import { describeProcess, passageLine, passageMap, passageTrait, type Passage } from "./summary";
+import {
+  describeProcess,
+  OUTCOME_INFO,
+  OUTCOME_ORDER,
+  outcomeOf,
+  passageMap,
+  placeLine,
+  removedLine,
+  type Outcome,
+} from "./summary";
 import { Term, TipHeading, type TipContent } from "./Tooltip";
 
 export type Perspective = "writer" | "reviewer";
@@ -35,6 +44,8 @@ export interface LocateTarget {
   from: number;
   to: number;
   total: number;
+  /** The colour it points in: "caution" (orange) for a question, "paste" (yellow) for a paste or block, else mint. */
+  tone?: "caution" | "paste";
 }
 
 export interface LocateProps {
@@ -49,7 +60,20 @@ export interface LocateProps {
  * An item that points at its passage in the Doc: the whole item is the button. The small line-and-dot icon is the
  * same mark that joins the item to the passage (the Doc is to the panel's left).
  */
-function Locatable({ target, locate, className, children }: { target: LocateTarget | null; locate: LocateProps | undefined; className: string; children: ReactNode }) {
+function Locatable({
+  target,
+  locate,
+  className,
+  children,
+  bare = false,
+}: {
+  target: LocateTarget | null;
+  locate: LocateProps | undefined;
+  className: string;
+  children: ReactNode;
+  /** No line-and-dot icon: for compact rows (the map) whose look already says they can be clicked. */
+  bare?: boolean;
+}) {
   if (!target || !locate) return <div className={className}>{children}</div>;
   const active = locate.activeId === target.id;
   const note = locate.note?.id === target.id ? locate.note.message : null;
@@ -57,7 +81,7 @@ function Locatable({ target, locate, className, children }: { target: LocateTarg
     <>
       <button
         type="button"
-        className={`locate ${className}`}
+        className={`locate ${target.tone ? `locate-${target.tone} ` : ""}${className}`}
         aria-pressed={active}
         // The line joins the item's row when it has one (a paste), so it meets the row's edge, not the middle of it.
         onClick={(e) => locate.onLocate(target, e.currentTarget.closest<HTMLElement>("[data-locate-row]") ?? e.currentTarget)}
@@ -66,10 +90,12 @@ function Locatable({ target, locate, className, children }: { target: LocateTarg
           {children}
           <span className="sr-only"> Show in the Doc.</span>
         </span>
-        <svg className="locate-icon" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
-          <path d="M1 5h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="13" cy="5" r="2.5" fill="currentColor" />
-        </svg>
+        {!bare && (
+          <svg className="locate-icon" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true">
+            <path d="M1 5h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <circle cx="13" cy="5" r="2.5" fill="currentColor" />
+          </svg>
+        )}
       </button>
       {note && <p className="locate-note">{note}</p>}
     </>
@@ -87,93 +113,184 @@ function quoted(text: string): string {
   return /^[“"‘']/.test(text) ? text : `“${text}”`;
 }
 
-const BLOCK_TIP = [
-  "“One block” means that several words arrived at one time, and the edit history does not show how.",
-  "Breadcrumb uses the word “paste” only when it recorded a paste.",
-];
+/** The card's own tip: what a row is, what each group means, and what a click does. */
+function ledgerTip(writer: boolean): TipContent {
+  return [
+    "Each row is a passage that arrived in one edit: a paste, a move inside the Doc, or a block of 100 or more characters. Typed text is not here.",
+    "A “One block” row may not be a paste: it can also be voice typing, Smart Compose or an accepted suggestion.",
+    "Unedited: 90% or more is still as it arrived. Revised or deleted: the writer changed some or all of it. A row with fewer than 3 words left says what the writer wrote in its place.",
+    writer
+      ? "Click a row to see the passage in the Doc, or what the writer wrote in its place. Add a comment to tell your reviewer where the text came from."
+      : "Click a row to see the passage in the Doc, or what the writer wrote in its place.",
+  ];
+}
 
-/** Long imported histories can have hundreds of entries; show the first few and let the writer expand. */
-const LEDGER_PREVIEW = 8;
+/** What a click does in each group. */
+const OUTCOME_CLICK: Record<Outcome, string> = {
+  unedited: "Click a row to see it in the Doc.",
+  changed: "Click a row to see what is there now.",
+};
+
+/** Long histories can have hundreds of entries: show the first few of each group until the list is expanded. */
+const OUTCOME_PREVIEW: Record<Outcome, number> = { unedited: 8, changed: 6 };
+
+/** What each kind of row means, on its label in the When column. */
+const KIND_TIP: Record<PasteEntry["src"], TipContent> = {
+  "paste-external": [
+    "Pasted from elsewhere.",
+    "Breadcrumb saw this paste on the writer's computer while the Doc was open. The text was not in the Doc before.",
+  ],
+  "paste-internal": [
+    "Moved within the draft.",
+    "This text was already in the Doc, or the writer deleted it from the Doc earlier. The writer probably cut and pasted it, or copied it, inside the Doc.",
+  ],
+  block: [
+    "Added in one block.",
+    "100 or more characters arrived in one edit, and the edit history does not show how.",
+    "It can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in a different app. Breadcrumb says “pasted” only when it saw the paste.",
+  ],
+};
+
+const KEPT_TIP: TipContent = [
+  "How much of this passage is still in the Doc now.",
+  "100% means that the writer deleted none of it. A low number means that the writer rewrote or deleted most of it.",
+  "0%, in green, means that the writer later deleted or rewrote all of it. Nothing is left to show in the Doc.",
+];
 
 function Ledger({
   ledger,
   onAnnotate,
   targetFor,
   locate,
+  text,
 }: {
   ledger: PasteEntry[];
   onAnnotate?: (seq: number) => void;
-  targetFor: (seq: number) => LocateTarget | null;
+  targetFor: (entry: PasteEntry) => LocateTarget | null;
   locate: LocateProps | undefined;
+  /** The current text, for what stands where a gone paste was. */
+  text: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const hasBlocks = ledger.some((e) => e.src === "block");
   const multiDay = ledger.length > 1 && formatDay(ledger[0]!.t) !== formatDay(ledger[ledger.length - 1]!.t);
-  const shown = expanded ? ledger : ledger.slice(0, LEDGER_PREVIEW);
+  // Grouped by what the writer did with the text after it arrived: that is what a reader wants to know.
+  const groups = OUTCOME_ORDER.map((outcome) => ({ outcome, rows: ledger.filter((e) => outcomeOf(e) === outcome) })).filter(
+    (g) => g.rows.length > 0,
+  );
+  const truncated = groups.some((g) => g.rows.length > OUTCOME_PREVIEW[g.outcome]);
+
+  const row = (e: PasteEntry) => {
+    const target = targetFor(e);
+    const isOld = isGone(e);
+    const removed = isOld ? removedLine(e) : null;
+    const place = isOld ? placeLine(e, text) : null;
+    const rowProps =
+      target && locate
+        ? {
+            "data-locate-row": "",
+            className: [isOld ? "ledger-gone-row" : "", locate.activeId === target.id ? "is-located" : ""].join(" ").trim() || undefined,
+            // A click anywhere in the row (except its other controls) points at the passage. The excerpt
+            // stays the button, so keyboards and screen readers use it as before.
+            onClick: (ev: React.MouseEvent<HTMLTableRowElement>) => {
+              if ((ev.target as Element).closest("button, a, input")) return;
+              ev.currentTarget.querySelector<HTMLButtonElement>(".locate")?.click();
+            },
+          }
+        : {};
+    return (
+      <tr key={e.seq} {...rowProps}>
+        <td>
+          {multiDay && <div className="small">{formatDay(e.t)}</div>}
+          <span className="nowrap">{formatTime(e.t)}</span>
+          <div className="muted small">
+            <Term tip={KIND_TIP[e.src]}>{LEDGER_LABEL[e.src].short}</Term>
+          </div>
+        </td>
+        <td>
+          {isOld ? (
+            // Gone text is history: plain and struck through. What points at the Doc is the line about its place.
+            <div className="excerpt is-gone">{quoted(e.excerpt)}</div>
+          ) : (
+            <Locatable target={target} locate={locate} className="excerpt">
+              {quoted(e.excerpt)}
+            </Locatable>
+          )}
+          <div className="muted small">{plural(e.words, "word")}</div>
+          {isOld && (
+            <div className="ledger-history small">
+              {removed && <div>{removed}</div>}
+              {place ? (
+                <Locatable target={target} locate={locate} className="ledger-place">
+                  In its place now: {place}
+                </Locatable>
+              ) : (
+                e.cut && <div>The writer wrote nothing in its place.</div>
+              )}
+            </div>
+          )}
+          {e.annotation ? (
+            <AnnotationChip annotation={e.annotation} onEdit={onAnnotate && (() => onAnnotate(e.seq))} />
+          ) : (
+            onAnnotate && (
+              <button type="button" className="link-button" onClick={() => onAnnotate(e.seq)}>
+                Add comment
+              </button>
+            )
+          )}
+        </td>
+        {/* Green when none is left: the writer deleted or rewrote all of it. */}
+        <td className={isOld ? "num ledger-gone" : "num"}>{percent(e.surviving, e.chars)}</td>
+      </tr>
+    );
+  };
+
+  const heading = (outcome: Outcome, rows: PasteEntry[]) => {
+    // A row points only when there is something to point at; say what a click does only when one can.
+    const clickable = rows.some((e) => targetFor(e));
+    return (
+      <tr className={`ledger-group is-${outcome}`}>
+        <th scope="colgroup" colSpan={3}>
+          <span className="ledger-group-name">
+            {OUTCOME_INFO[outcome].name} <span className="ledger-group-count">{rows.length}</span>
+          </span>
+          <span className="ledger-group-hint">
+            {OUTCOME_INFO[outcome].hint}
+            {clickable && locate && ` ${OUTCOME_CLICK[outcome]}`}
+          </span>
+        </th>
+      </tr>
+    );
+  };
+
   return (
     <div className="card">
-      <TipHeading className="card-title" tip={hasBlocks ? BLOCK_TIP : null} label="About one block">
-        {hasBlocks ? "Pastes and large additions" : "Pastes"}
+      <TipHeading className="card-title" tip={ledgerTip(Boolean(onAnnotate))} label="About this list">
+        Pasted text
       </TipHeading>
+      <p className="card-lead">Text that arrived in one edit instead of being typed, and what the writer did with it after.</p>
       {ledger.length === 0 ? (
-        <p className="muted">Nothing pasted yet.</p>
+        <p className="muted">Nothing was pasted.</p>
       ) : (
         <>
           <table className="data-table ledger">
-            <caption className="sr-only">Pastes and large additions to this draft</caption>
+            <caption className="sr-only">Pasted text, grouped by what the writer did with it after</caption>
             <thead>
               <tr>
                 <th scope="col">When</th>
                 <th scope="col">What</th>
-                <th scope="col">
-                  <Term tip="The percentage of this text that is still in the draft.">Kept</Term>
+                <th scope="col" className="num">
+                  <Term tip={KEPT_TIP}>Kept</Term>
                 </th>
               </tr>
             </thead>
-            <tbody>
-              {shown.map((e) => {
-                const target = targetFor(e.seq);
-                const rowProps = target && locate
-                  ? {
-                      "data-locate-row": "",
-                      className: locate.activeId === target.id ? "is-located" : undefined,
-                      // A click anywhere in the row (except its other controls) points at the passage. The excerpt
-                      // stays the button, so keyboards and screen readers use it as before.
-                      onClick: (ev: React.MouseEvent<HTMLTableRowElement>) => {
-                        if ((ev.target as Element).closest("button, a, input")) return;
-                        ev.currentTarget.querySelector<HTMLButtonElement>(".locate")?.click();
-                      },
-                    }
-                  : {};
-                return (
-                <tr key={e.seq} {...rowProps}>
-                  <td>
-                    {multiDay && <div className="small">{formatDay(e.t)}</div>}
-                    <span className="nowrap">{formatTime(e.t)}</span>
-                    <div className="muted small">{LEDGER_LABEL[e.src].short}</div>
-                  </td>
-                  <td>
-                    <Locatable target={targetFor(e.seq)} locate={locate} className="excerpt">
-                      {quoted(e.excerpt)}
-                    </Locatable>
-                    <div className="muted small">{plural(e.words, "word")}</div>
-                    {e.annotation ? (
-                      <AnnotationChip annotation={e.annotation} onEdit={onAnnotate && (() => onAnnotate(e.seq))} />
-                    ) : (
-                      onAnnotate && (
-                        <button type="button" className="link-button" onClick={() => onAnnotate(e.seq)}>
-                          Add comment
-                        </button>
-                      )
-                    )}
-                  </td>
-                  <td className="num">{percent(e.surviving, e.chars)}</td>
-                </tr>
-                );
-              })}
-            </tbody>
+            {groups.map(({ outcome, rows }) => (
+              <tbody key={outcome}>
+                {heading(outcome, rows)}
+                {(expanded ? rows : rows.slice(0, OUTCOME_PREVIEW[outcome])).map(row)}
+              </tbody>
+            ))}
           </table>
-          {ledger.length > LEDGER_PREVIEW && (
+          {truncated && (
             <button type="button" className="link-button card-more" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
               {expanded ? "Show fewer" : `Show all ${ledger.length}`}
             </button>
@@ -210,72 +327,69 @@ function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit
 /** How many sessions show before "Show all". */
 const SESSION_PREVIEW = 5;
 
-/** The passage's main source at the end of its row: a dot in the Text sources colour, its name, and its share if under 95%. */
-function Trait({ passage }: { passage: Passage }) {
-  const trait = passageTrait(passage);
-  if (!trait) return null;
-  return (
-    <span className="passage-trait">
-      <i className={`swatch seg-${trait.group}`} aria-hidden="true" />
-      {trait.label}
-      {trait.share < 0.95 && <span className="passage-share">{Math.round(trait.share * 100)}%</span>}
-    </span>
-  );
-}
+/** How many rows the map shows before "Show all". */
+const MAP_PREVIEW = 24;
 
-/** How many passages show before "Show all". */
-const PASSAGE_PREVIEW = 8;
+const groupName = (g: SourceGroup) => (g === "other" ? "Other" : SOURCE_INFO[g].label);
 
 /**
- * The text, paragraph by paragraph (or section by section): where each part came from, when it was written, and any
- * open question. Each row points at its passage in the Doc.
+ * Where in the Doc each kind of text is: one bar per paragraph (or section), top to bottom as in the Doc. A bar's
+ * length is the passage's length, and its colours are its mix of sources, as in the Text sources bar above it. A click
+ * points at the passage in the Doc. (Questions have their own card, so the map leaves them out.)
  */
-function PassageCard({ analysis, locate }: { analysis: Analysis; locate: LocateProps | undefined }) {
+function DocMap({ analysis, locate }: { analysis: Analysis; locate: LocateProps | undefined }) {
   const [expanded, setExpanded] = useState(false);
   const map = passageMap(analysis);
   if (map.passages.length < 2) return null;
-  const sections = map.kind === "sections";
-  const shown = expanded ? map.passages : map.passages.slice(0, PASSAGE_PREVIEW);
+  const unit = map.kind === "sections" ? "section" : "paragraph";
+  const longest = Math.max(...map.passages.map((p) => p.words), 1);
+  const shown = expanded ? map.passages : map.passages.slice(0, MAP_PREVIEW);
   const total = analysis.text.length;
   return (
-    <div className="card" data-tour="paragraphs">
-      <TipHeading
-        className="card-title"
-        label={sections ? "About sections" : "About paragraphs"}
-        tip={[
-          sections
-            ? "The text by section: each heading and the paragraphs under it."
-            : "The text by paragraph.",
-          "The tag on each row names where most of its text came from, with its share when that is under 95%.",
-          "The line under it says when the text was written.",
-        ]}
-        end={plural(map.passages.length, sections ? "section" : "paragraph")}
-      >
-        {sections ? "Sections" : "Paragraphs"}
-      </TipHeading>
-      <ol className="passage-list">
-        {shown.map((p) => (
-          <li key={p.id} className="passage">
-            <Locatable
-              target={{ id: p.id, quote: analysis.text.slice(p.from, p.to), from: p.from, to: p.to, total }}
-              locate={locate}
-              className="passage-item"
-            >
-              <span className="passage-head">
-                {p.number !== null && <span className="passage-number">¶{p.number}</span>}
-                <span className="passage-title">{p.title}</span>
-                <Trait passage={p} />
-              </span>
-              <span className="passage-line">{passageLine(p)}</span>
-            </Locatable>
-          </li>
-        ))}
+    <div className="doc-map">
+      <h4 className="doc-map-title">Text sources by {unit}</h4>
+      <ol className={unit === "section" ? "doc-map-rows is-sections" : "doc-map-rows"}>
+        {shown.map((p) => {
+          const parts = GROUP_ORDER.map((g) => ({ g, chars: p.sources.filter((x) => groupOf(x.key) === g).reduce((n, x) => n + x.chars, 0) })).filter(
+            (x) => x.chars > 0,
+          );
+          const all = parts.reduce((n, x) => n + x.chars, 0);
+          return (
+            <li key={p.id}>
+              <Locatable
+                target={{ id: p.id, quote: analysis.text.slice(p.from, p.to), from: p.from, to: p.to, total }}
+                locate={locate}
+                className="doc-map-row"
+                bare
+              >
+                <span className="doc-map-label" aria-hidden="true">
+                  {p.number !== null ? `¶${p.number}` : p.title}
+                </span>
+                <span className="doc-map-track" aria-hidden="true">
+                  <span className="doc-map-bar" style={{ width: `${Math.max(6, (p.words / longest) * 100)}%` }}>
+                    {parts.map((x) => (
+                      <span key={x.g} className={`seg-${x.g}`} style={{ flexGrow: x.chars }} />
+                    ))}
+                  </span>
+                </span>
+                <span className="sr-only">
+                  {`${p.number !== null ? `Paragraph ${p.number}` : p.title}: ${plural(p.words, "word")}, ${parts.map((x) => `${groupName(x.g)} ${percent(x.chars, all)}`).join(", ")}`}
+                  .
+                </span>
+              </Locatable>
+            </li>
+          );
+        })}
       </ol>
-      {map.passages.length > PASSAGE_PREVIEW && (
+      {map.passages.length > MAP_PREVIEW && (
         <button type="button" className="link-button card-more" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
           {expanded ? "Show fewer" : `Show all ${map.passages.length}`}
         </button>
       )}
+      <p className="doc-map-key">
+        One bar for each {unit}, from the top of the Doc. A longer bar is a longer {unit}.
+        {locate && ` Click a bar to see that ${unit} in the Doc.`}
+      </p>
     </div>
   );
 }
@@ -327,14 +441,20 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
   };
   const sessions = allSessions ? pacing.sessions : pacing.sessions.slice(0, SESSION_PREVIEW);
   const promptTarget = (p: (typeof prompts)[number]): LocateTarget | null =>
-    p.anchor.type === "text" ? { id: `q:${p.id}`, quote: p.anchor.quote, from: p.anchor.from, to: p.anchor.to, total: text.length } : null;
+    p.anchor.type === "text"
+      ? { id: `q:${p.id}`, quote: p.anchor.quote, from: p.anchor.from, to: p.anchor.to, total: text.length, tone: "caution" }
+      : null;
   // A paste's surviving text, from its first to its last remaining character.
-  const ledgerTarget = (seq: number): LocateTarget | null => {
-    const pieces = analysis.spans.filter((s) => s.seq === seq);
-    if (!pieces.length) return null;
-    const from = Math.min(...pieces.map((s) => s.start));
-    const to = Math.max(...pieces.map((s) => s.end));
-    return { id: `l:${seq}`, quote: text.slice(from, to), from, to, total: text.length };
+  // A paste still in the Doc points at its text, following it through moves, in yellow. A gone one points at the
+  // paragraph written in its place, in mint like the rest of the writer's text, or at nothing.
+  const ledgerTarget = (e: PasteEntry): LocateTarget | null => {
+    if (isGone(e)) {
+      if (!e.place) return null;
+      const { from, to } = e.place;
+      return { id: `g:${e.seq}`, quote: text.slice(from, to), from, to, total: text.length };
+    }
+    const at = passageOf(analysis.spans, e.seq);
+    return at && { id: `l:${e.seq}`, quote: text.slice(at.from, at.to), ...at, total: text.length, tone: "paste" };
   };
 
   return (
@@ -343,6 +463,31 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
       <p className="summary" data-tour="summary">
         {describeProcess(analysis).join(" ")}
       </p>
+
+      {/* The overview: the whole writing process in one picture, before the details. */}
+      <div className="card">
+        <TipHeading
+          className="card-title"
+          label="About this chart"
+          tip={[
+            "The line shows the number of words in the draft. Left to right is writing time. Breadcrumb does not count pauses of 2 minutes or more.",
+            "Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions.",
+            "Each dashed line shows the start of a new session.",
+          ]}
+        >
+          Word count over time
+        </TipHeading>
+        <DraftGrowth
+          analysis={analysis}
+          reviewer={reviewer}
+          extra={
+            <Term tip="The number of characters deleted for each 100 characters added.">
+              {Math.round(rhythm.deletionRatio * 100)} characters deleted per 100 added
+            </Term>
+          }
+        />
+      </div>
+
       {children}
 
       {prompts.length > 0 && (
@@ -352,8 +497,8 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
             label="About these questions"
             tip={
               reviewer
-                ? ["These questions are not findings.", "At these places, it is better to ask the writer than to guess."]
-                : ["These questions are not problems.", "At these places, a short comment helps your reviewer."]
+                ? ["Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text.", "Only the writer knows the answer, so ask them."]
+                : ["Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text.", "Your reviewer may ask the same thing. Add a comment to answer it before they ask."]
             }
           >
             {reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}
@@ -378,8 +523,6 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
         </div>
       )}
 
-      <PassageCard analysis={analysis} locate={locate} />
-
       <div className="card" data-tour="sources">
         <h3 className="card-title">Text sources</h3>
         <div className="composition-bar" aria-hidden="true">
@@ -398,9 +541,10 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
             </li>
           ))}
         </ul>
+        <DocMap analysis={analysis} locate={locate} />
       </div>
 
-      <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} targetFor={ledgerTarget} locate={locate} />
+      <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} targetFor={ledgerTarget} locate={locate} text={text} />
 
       <div className="card">
         <TipHeading
@@ -460,21 +604,6 @@ export function ProcessPanel({ analysis, annotations, onAnnotate, perspective = 
             {allSessions ? "Show fewer" : `Show all ${pacing.sessions.length}`}
           </button>
         )}
-      </div>
-
-      <div className="card">
-        <TipHeading
-          className="card-title"
-          label="About how the draft grew"
-          tip={[
-            "The line is the length of the draft, in words, as the writing went on. Left to right is active writing time.",
-            "A steady climb is typing. A cliff is text that arrived at one time. A dip is text that was cut.",
-          ]}
-          end={<Term tip="The number of characters deleted for each 100 characters added.">{Math.round(rhythm.deletionRatio * 100)} deleted per 100 added</Term>}
-        >
-          How the draft grew
-        </TipHeading>
-        <DraftGrowth analysis={analysis} reviewer={reviewer} />
       </div>
     </section>
   );

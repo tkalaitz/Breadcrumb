@@ -26,11 +26,20 @@
 
   /* The one hue: the logo's mint, darkened to 3:1 on white for marks. */
   --data: #37957c;
+  /* Questions: places to ask about. Orange for caution, kept apart from the mint of the data. */
+  --caution: #d9620f;
+  /* Pastes and blocks: a deep yellow for lines and dots (3:1 on white), a bright one for the tint. */
+  --paste: #b38600;
+  --paste-tint: rgba(250, 204, 21, 0.3);
+  /* The mint, dark enough for small text (5:1 on white). */
+  --data-text: #2b7a64;
   --insert: var(--data);
   --delete: #141414;
   --seg-typed: var(--data);
-  --seg-paste-external: #141414;
-  --seg-block: #8a8a8a;
+  /* Text that arrived in one edit is yellow, like the line that points at a paste: solid when Breadcrumb saw the
+     paste, pale for a block of unknown origin. Mint stays the writer's typing, orange stays questions. */
+  --seg-paste-external: #d9a300;
+  --seg-block: #f0d57f;
   --seg-annotated: #bdbdbd;
   --seg-other: #e0e0e0;
 
@@ -66,9 +75,13 @@
     --focus: #f2f2f2;
     --danger: #ef6b6b;
     --data: #5bcfb0;
+    --caution: #f28c38;
+    --paste: #facc15;
+    --paste-tint: rgba(250, 204, 21, 0.16);
+    --data-text: #5bcfb0;
     --delete: #f2f2f2;
-    --seg-paste-external: #f2f2f2;
-    --seg-block: #8a8a8a;
+    --seg-paste-external: #facc15;
+    --seg-block: #8a7631;
     --seg-annotated: #5c5c5c;
     --seg-other: #3a3a3a;
     --pill-bg: #262626;
@@ -251,6 +264,12 @@ h3 {
 .card > p {
   margin: 0;
 }
+/* One line under a card's title that says what the card is for. */
+.card > .card-lead {
+  margin: -6px 0 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
 .card-more {
   margin-top: 10px;
 }
@@ -278,7 +297,7 @@ h3 {
   margin: 0;
 }
 
-/* Items that point at their passage in the Doc. Selected, they take the same mint tint as the passage. */
+/* Items that point at their passage in the Doc. Selected, they take the same tint as the passage: mint, or orange for a question. */
 .locate {
   display: flex;
   align-items: flex-start;
@@ -313,6 +332,15 @@ h3 {
 .locate[aria-pressed="true"] .locate-icon {
   color: var(--data);
 }
+/* A question points at its passage in orange, at rest too, so it reads as "ask about this". */
+.locate-caution .locate-icon,
+.locate-caution:hover .locate-icon,
+.locate-caution[aria-pressed="true"] .locate-icon {
+  color: var(--caution);
+}
+.locate-caution[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--caution) 16%, transparent);
+}
 .locate-note {
   margin: 4px 0 0;
   font-size: 12px;
@@ -344,6 +372,11 @@ h3 {
 }
 .ledger tr.is-located td,
 .ledger tr.is-located:hover td {
+  background: var(--paste-tint);
+}
+/* A gone paste points at what was written in its place: the writer's text, so mint. */
+.ledger tr.ledger-gone-row.is-located td,
+.ledger tr.ledger-gone-row.is-located:hover td {
   background: color-mix(in srgb, var(--data) 18%, transparent);
 }
 .ledger .locate,
@@ -351,75 +384,113 @@ h3 {
 .ledger .locate[aria-pressed="true"] {
   background: none;
 }
-.ledger tr[data-locate-row]:hover .locate-icon,
-.ledger tr.is-located .locate-icon {
+/* A paste with nothing left: the writer deleted or rewrote all of it. Its row is history only. */
+.ledger .ledger-gone {
+  color: var(--data-text);
+}
+.ledger .excerpt.is-gone {
+  font-family: var(--font-prose);
+  color: var(--text-2);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-field);
+}
+/* When it was removed, and what stands in its place now (the clickable line). */
+.ledger-history {
+  margin-top: 4px;
+  color: var(--text-2);
+}
+.ledger .locate.ledger-place {
+  margin: 0 -6px -4px;
+  padding: 2px 6px;
+  color: var(--text);
+}
+.ledger .ledger-place .locate-icon {
+  margin-top: 3px;
   color: var(--data);
 }
+/* The two groups: text still in the Doc (rows that point at it), and text that is all gone. */
+.data-table .ledger-group th {
+  padding: 16px 6px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+}
+.data-table thead + tbody .ledger-group th {
+  padding-top: 12px;
+}
+.ledger-group-name {
+  display: block;
+  font-weight: 500;
+}
+.ledger-group-count {
+  margin-left: 2px;
+  font-weight: 400;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
 
-/* Paragraphs (or sections): one row each, pointing at its passage in the Doc. */
-.passage-list {
+.ledger-group-hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+/* Pastes point in yellow, at rest too, as questions do in orange. */
+.ledger .locate-paste .locate-icon {
+  color: var(--paste);
+}
+
+/* Where in the Doc: one bar per paragraph (or section), top to bottom. Length is the passage's length; colours are
+   its mix of sources, as in the Text sources bar. The whole row is the button. */
+.doc-map {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.doc-map-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.doc-map-rows {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.passage {
-  padding: 6px 0;
-  border-top: 1px solid var(--rule);
+.locate.doc-map-row {
+  align-items: center;
+  margin: 0 -6px;
+  padding: 3px 6px;
 }
-.passage:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-.passage:last-child {
-  padding-bottom: 0;
-}
-.passage-item .locate-text {
+.doc-map-row .locate-text {
   display: grid;
-  gap: 2px;
-}
-.passage-head {
-  display: flex;
-  align-items: baseline;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
-  min-width: 0;
 }
-.passage-number {
-  flex: none;
-  min-width: 26px;
-  color: var(--text-2);
-  font-size: 12px;
+.doc-map-rows.is-sections .doc-map-row .locate-text {
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
 }
-/* The writer's own words, like the excerpts in the pastes list. */
-.passage-title {
-  flex: 1;
-  min-width: 0;
+.doc-map-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-prose);
-  font-size: 14px;
+  font-size: 11px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
-.passage-line {
+.doc-map-bar {
+  display: flex;
+  gap: 1px;
+  height: 10px;
+}
+.doc-map-bar > span {
+  min-width: 2px;
+}
+.doc-map-key {
+  margin: 8px 0 0;
   font-size: 12px;
   color: var(--text-2);
-}
-/* The quick look at the end of a row: the passage's main source, as in the Text sources legend. */
-.passage-trait {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.passage-trait .swatch {
-  width: 8px;
-  height: 8px;
-}
-.passage-share {
-  color: var(--text-2);
-  font-weight: 400;
 }
 /* Text sources: a 100% bar with 2px seams, five parts at most, and the legend as a table. */
 .composition-bar {
@@ -626,7 +697,7 @@ button.annotation-chip:hover {
   margin-top: 4px;
 }
 
-/* How the draft grew: one line, the draft's length against active writing time. */
+/* Word count over time: one line, the draft's length against active writing time. */
 .growth {
   margin: 0;
 }

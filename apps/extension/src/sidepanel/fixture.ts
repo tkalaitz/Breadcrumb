@@ -51,6 +51,16 @@ export function buildFixture(): { title: string; changelog: ChangelogEntry[]; si
   // A peer fixes a typo in the essay a day later, so the Doc has a second editor.
   const essayLength = essay.reduce((n, e) => n + e.ins.length - e.del, 0);
   changelog.push([{ ty: "is", ibi: essayLength + 1, s: "!" }, items[items.length - 1]!.t + 86_400_000, PEER, changelog.length + 1, "s", 0]);
+  // ?rewritten: later, the writer deletes the second paste and writes the passage in their own words, so the pastes
+  // list has a row whose text is all gone.
+  if (new URLSearchParams(location.search).has("rewritten")) {
+    const pasted = essay.filter((e) => e.src === "paste-external")[1]!.ins;
+    const text = essay.reduce((t, e) => t.slice(0, e.pos) + e.ins + t.slice(e.pos + e.del), "");
+    const at = text.indexOf(pasted);
+    const t = items[items.length - 1]!.t + 2 * 86_400_000;
+    changelog.push([{ ty: "ds", si: at + 1, ei: at + pasted.length }, t, WRITER, changelog.length + 1, "s", 0]);
+    changelog.push([{ ty: "is", ibi: at + 1, s: "My own account of the shoal, rewritten. " }, t + 60_000, WRITER, changelog.length + 1, "s", 0]);
+  }
   // While "the extension was open", it saw the external pastes happen.
   const signals: DocsSignal[] = essay
     .filter((e) => e.src === "paste-external")

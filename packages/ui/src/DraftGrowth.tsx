@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ACTIVE_GAP_MS, countWords, type Analysis } from "@breadcrumb/analytics";
 import { formatDuration, formatNumber } from "./format";
 
@@ -16,11 +17,11 @@ interface Point {
 }
 
 /**
- * How the draft grew: its length in words against active writing time (pauses of 2 minutes or more left out, as in
- * "active time"). Typing climbs steadily, text that arrived at once is a cliff, cut text is a dip. New sessions are
+ * Word count over time: the draft's length in words against active writing time (pauses of 2 minutes or more left out, as in
+ * "active time"). Typing increases the count slowly, text that arrived in one edit increases it at one point, and deleted text decreases it. New sessions are
  * marked on the line. The biggest jump is labelled with what it was.
  */
-export function DraftGrowth({ analysis, reviewer }: { analysis: Analysis; reviewer: boolean }) {
+export function DraftGrowth({ analysis, reviewer, extra }: { analysis: Analysis; reviewer: boolean; extra?: ReactNode }) {
   const { views, text, ledger } = analysis;
   const finalChars = text.length;
   const wordsPerChar = finalChars ? countWords(text) / finalChars : 0;
@@ -46,7 +47,7 @@ export function DraftGrowth({ analysis, reviewer }: { analysis: Analysis; review
       last = e.t;
       const before = y;
       y = Math.max(0, y + e.ins.length - e.del);
-      // Keep both ends of a jump, so a cliff stays a cliff.
+      // Keep both ends of a jump, so text that arrived in one edit shows as one vertical step.
       if (Math.abs(y - before) * wordsPerChar >= JUMP_WORDS) points.push({ x, y: before });
       points.push({ x, y });
       atSeq.set(e.seq, { x, y });
@@ -68,7 +69,7 @@ export function DraftGrowth({ analysis, reviewer }: { analysis: Analysis; review
   if (kept[kept.length - 1] !== lastPoint) kept.push(lastPoint);
   const d = kept.map((p, i) => `${i ? "L" : "M"}${px(p).toFixed(1)},${py(p).toFixed(1)}`).join(" ");
 
-  // The biggest single arrival, labelled at the top of its cliff.
+  // The biggest single arrival, labelled at the top of its step.
   const biggest = ledger.filter((e) => (e.src === "paste-external" || e.src === "block") && e.words >= JUMP_WORDS).sort((a, b) => b.chars - a.chars)[0];
   const mark = biggest && atSeq.get(biggest.seq);
   const markLabel = biggest ? `+${formatNumber(biggest.words)} words ${biggest.src === "paste-external" && !reviewer ? "pasted" : "at once"}` : "";
@@ -117,6 +118,7 @@ export function DraftGrowth({ analysis, reviewer }: { analysis: Analysis; review
       <figcaption className="growth-key">
         <span>Words in the draft, up to {formatNumber(words(maxY))}</span>
         <span>Sessions 1–{views.length}, {formatDuration(x)} of active writing</span>
+        {extra && <span>{extra}</span>}
       </figcaption>
     </figure>
   );

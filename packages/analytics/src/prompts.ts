@@ -14,7 +14,7 @@ export const AI_TASK_LABEL: Record<AiTask, string> = {
 
 const listFormat = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
 import type { Span, SpanSource } from "./authorship";
-import type { PasteEntry } from "./ledger";
+import { passageOf, type PasteEntry } from "./ledger";
 import type { RevisionRhythm } from "./rhythm";
 import { countWords, paragraphNumber } from "./util";
 
@@ -80,8 +80,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
     if (!pieces.length) continue;
     const words = countWords(pieces.map((s) => finalText.slice(s.start, s.end)).join(" "));
     if (words < PROMPT_THRESHOLDS.externalPasteWords) continue;
-    const from = Math.min(...pieces.map((s) => s.start));
-    const to = Math.max(...pieces.map((s) => s.end));
+    const { from, to } = passageOf(spans, entry.seq)!;
     prompts.push({
       id: `large-external-paste:${entry.seq}`,
       rule: "large-external-paste",
@@ -100,8 +99,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
       const pieces = spans.filter((s) => s.seq === entry.seq);
       if (!pieces.length) return null;
       const words = countWords(pieces.map((s) => finalText.slice(s.start, s.end)).join(" "));
-      const from = Math.min(...pieces.map((s) => s.start));
-      const to = Math.max(...pieces.map((s) => s.end));
+      const { from, to } = passageOf(spans, entry.seq)!;
       return { entry, words, from, to };
     })
     .filter((b): b is NonNullable<typeof b> => b !== null && b.words >= PROMPT_THRESHOLDS.externalPasteWords);

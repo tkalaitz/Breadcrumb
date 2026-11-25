@@ -34,6 +34,8 @@ export interface HighlightRequest {
   total: number;
   docsTab: string | null;
   at: LineHeight;
+  /** "caution" draws it in orange (a question), "paste" in yellow (a paste or block); otherwise mint. */
+  tone?: "caution" | "paste";
 }
 
 export interface HighlightResult {

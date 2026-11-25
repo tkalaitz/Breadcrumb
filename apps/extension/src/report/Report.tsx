@@ -1,5 +1,5 @@
 import type { Analysis, PasteEntry } from "@breadcrumb/analytics";
-import { paragraphNumber } from "@breadcrumb/analytics";
+import { isGone, paragraphNumber } from "@breadcrumb/analytics";
 import type { Perspective } from "@breadcrumb/gdocs";
 import {
   ANNOTATION_KIND_INFO,
@@ -15,8 +15,13 @@ import {
   Logo,
   passageLine,
   passageMap,
+  OUTCOME_INFO,
+  OUTCOME_ORDER,
+  outcomeOf,
   passageTrait,
   percent,
+  placeLine,
+  removedLine,
   plural,
   SOURCE_INFO,
   SOURCE_ORDER,
@@ -114,6 +119,11 @@ export function Report({ data }: { data: ReportData }) {
         </dl>
       </section>
 
+      <section className="report-keep">
+        <h2>Word count over time</h2>
+        <DraftGrowth analysis={a} reviewer={reviewer} />
+      </section>
+
       <section>
         <h2>{reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}</h2>
         {prompts.length ? (
@@ -132,8 +142,8 @@ export function Report({ data }: { data: ReportData }) {
         )}
         <p className="report-note">
           {reviewer
-            ? "These questions are not findings. At these places, it is better to ask the writer than to guess."
-            : "These questions are not problems. At these places, a short comment helps your reviewer."}
+            ? "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text. Only the writer knows the answer, so ask them."
+            : "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text. A reviewer may ask the same thing. A comment can answer it first."}
         </p>
       </section>
 
@@ -223,7 +233,11 @@ export function Report({ data }: { data: ReportData }) {
       </section>
 
       <section>
-        <h2>Pastes and large additions</h2>
+        <h2>Pasted text</h2>
+        <p className="report-note report-lead">
+          Text that arrived in one edit instead of being typed, and what the writer did with it after. A “One block” row may not
+          be a paste: it can also be voice typing, Smart Compose or an accepted suggestion.
+        </p>
         {ledger.length ? (
           <table className="report-table">
             <thead>
@@ -234,34 +248,53 @@ export function Report({ data }: { data: ReportData }) {
                 <th className="num">Kept</th>
               </tr>
             </thead>
-            <tbody>
-              {ledger.map((e) => (
-                <tr key={e.seq}>
-                  <td className="report-nowrap">
-                    {formatDay(e.t)}
-                    <br />
-                    {formatTime(e.t)}
-                    <br />
-                    <span className="report-muted">{LEDGER_KIND[e.src]}</span>
-                  </td>
-                  <td>
-                    <span className="report-quote">{quoted(e.excerpt)}</span>
-                    {e.annotation && (
-                      <span className="report-comment">
-                        Comment: {ANNOTATION_KIND_INFO[e.annotation.kind].label}
-                        {e.annotation.citation && ` · ${e.annotation.citation}`}
-                        {e.annotation.note && ` · ${e.annotation.note}`}
-                      </span>
-                    )}
-                  </td>
-                  <td className="num">{formatNumber(e.words)}</td>
-                  <td className="num">{percent(e.surviving, e.chars)}</td>
-                </tr>
-              ))}
-            </tbody>
+            {OUTCOME_ORDER.map((outcome) => {
+              const rows = ledger.filter((e) => outcomeOf(e) === outcome);
+              if (!rows.length) return null;
+              return (
+                <tbody key={outcome}>
+                  <tr className="report-group">
+                    <th colSpan={4} scope="colgroup">
+                      {OUTCOME_INFO[outcome].name} · {rows.length}
+                      <span className="report-muted"> — {OUTCOME_INFO[outcome].hint}</span>
+                    </th>
+                  </tr>
+                  {rows.map((e) => (
+                    <tr key={e.seq}>
+                      <td className="report-nowrap">
+                        {formatDay(e.t)}
+                        <br />
+                        {formatTime(e.t)}
+                        <br />
+                        <span className="report-muted">{LEDGER_KIND[e.src]}</span>
+                      </td>
+                      <td>
+                        <span className="report-quote">{quoted(e.excerpt)}</span>
+                        {isGone(e) && (
+                          <span className="report-comment">
+                            {[removedLine(e), placeLine(e, text) ? `In its place now: ${placeLine(e, text)}.` : e.cut ? "The writer wrote nothing in its place." : null]
+                              .filter(Boolean)
+                              .join(" ")}
+                          </span>
+                        )}
+                        {e.annotation && (
+                          <span className="report-comment">
+                            Comment: {ANNOTATION_KIND_INFO[e.annotation.kind].label}
+                            {e.annotation.citation && ` · ${e.annotation.citation}`}
+                            {e.annotation.note && ` · ${e.annotation.note}`}
+                          </span>
+                        )}
+                      </td>
+                      <td className="num">{formatNumber(e.words)}</td>
+                      <td className="num">{percent(e.surviving, e.chars)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
           </table>
         ) : (
-          <p>Nothing was pasted or added in large blocks.</p>
+          <p>Nothing was pasted.</p>
         )}
       </section>
 
@@ -296,11 +329,6 @@ export function Report({ data }: { data: ReportData }) {
         </table>
       </section>
 
-      <section className="report-keep">
-        <h2>How the draft grew</h2>
-        <DraftGrowth analysis={a} reviewer={reviewer} />
-      </section>
-
       <section className="report-reading">
         <h2>How to read this report</h2>
         <p>
@@ -333,12 +361,15 @@ export function Report({ data }: { data: ReportData }) {
           </div>
           <div>
             <dt>Kept</dt>
-            <dd>The percentage of a pasted or added passage that is still in the text.</dd>
+            <dd>
+              The percentage of a pasted or added passage that is still in the text, wherever it was moved to. 0% means that the
+              writer later deleted or rewrote all of it.
+            </dd>
           </div>
         </dl>
         <p className="report-note">
           These figures describe how the text was entered, not whose ideas it holds. A large block can be a paste, voice typing, an
-          accepted suggestion or text written in a different app. Breadcrumb raises questions, not findings.
+          accepted suggestion or text written in a different app. Breadcrumb asks about these places, and only the writer can answer.
         </p>
       </section>
     </article>

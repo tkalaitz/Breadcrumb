@@ -38,14 +38,20 @@ interface Rect {
 }
 
 type PageRequest =
-  | { type: "highlight"; id: number; quote: string; from: number; to: number; total: number; docsTab: string | null; at: LineHeight }
+  | { type: "highlight"; id: number; quote: string; from: number; to: number; total: number; docsTab: string | null; at: LineHeight; tone?: "caution" | "paste" }
   | { type: "line"; at: LineHeight }
   | { type: "clear" };
 
 const TILE = "kix-canvas-tile-content";
 // Tells content.ts this script is running. A Doc opened before Breadcrumb was installed or updated doesn't have it.
 document.documentElement.dataset.breadcrumbPainted = "1";
-const HUE = "#37957c";
+// The line and the underline, and the tint over the passage: mint for a paragraph, orange for a question (caution),
+// yellow for a paste or block. The same colours as in the panel.
+const TONES = {
+  data: { line: "#37957c", tint: "rgba(91,207,176,.24)" },
+  caution: { line: "#d9620f", tint: "rgba(242,140,56,.24)" },
+  paste: { line: "#b38600", tint: "rgba(250,204,21,.3)" },
+};
 const runs = new Map<HTMLCanvasElement, Run[]>();
 
 // ---------------------------------------------------------------------------
@@ -203,6 +209,8 @@ const nextPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 
 /** Docs paints only what is near the screen. Look where the passage should be, then nearby, a screen at a time. */
 async function find(quote: string, ratio: number): Promise<Rect[] | null> {
+  // Almost no letters (a paste whose words are all gone, say): nothing to look for, so don't scroll the Doc around.
+  if (normalize(quote).length < 4) return null;
   const found = locate(quote);
   if (found) return found;
   const el = scroller();
@@ -275,14 +283,16 @@ function el<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string,
   return node;
 }
 
-function open(quote: string, at: LineHeight): Highlight {
+function open(quote: string, at: LineHeight, tone: string): Highlight {
+  // A colour this copy doesn't know (a newer panel talking to an older page) falls back to mint rather than failing.
+  const { line, tint } = TONES[tone as keyof typeof TONES] ?? TONES.data;
   const layer = document.createElement("div");
   layer.setAttribute("data-breadcrumb", "highlight");
   layer.setAttribute("aria-hidden", "true");
   layer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483646";
   const style = document.createElement("style");
   style.textContent = `
-    [data-breadcrumb] .bc-mark { position: fixed; box-sizing: border-box; background: rgba(91,207,176,.24); border-bottom: 2px solid ${HUE}; border-radius: 2px 2px 0 0; }
+    [data-breadcrumb] .bc-mark { position: fixed; box-sizing: border-box; background: ${tint}; border-bottom: 2px solid ${line}; border-radius: 2px 2px 0 0; }
     /* The line grows out of the panel: the panel draws its half first (about 160ms), then this half runs from the
        window's edge to the passage, and the passage lights up as the line arrives. */
     @media (prefers-reduced-motion: no-preference) {
@@ -296,8 +306,8 @@ function open(quote: string, at: LineHeight): Highlight {
   marks.className = "bc-marks";
   const svg = el("svg", { width: "100%", height: "100%" });
   svg.style.cssText = "position:fixed;inset:0;overflow:visible";
-  const path = el("path", { fill: "none", stroke: HUE, "stroke-width": "1.5", "stroke-linecap": "round" });
-  const dot = el("circle", { r: "3", fill: HUE });
+  const path = el("path", { fill: "none", stroke: line, "stroke-width": "1.5", "stroke-linecap": "round" });
+  const dot = el("circle", { r: "3", fill: line });
   svg.append(path, dot);
   layer.append(style, marks, svg);
   document.documentElement.appendChild(layer);
@@ -384,14 +394,19 @@ async function handle(req: PageRequest): Promise<void> {
   const rects = await find(req.quote, req.total ? req.from / req.total : 0);
   if (!rects) return post({ __bc: "result", id: req.id, found: false, reason: "missing" });
   await bringIntoView(req.quote, rects);
-  active = open(req.quote, req.at);
+  active = open(req.quote, req.at, req.tone ?? "data");
   draw(active, locate(req.quote));
   post({ __bc: "result", id: req.id, found: true });
 }
 
 window.addEventListener("message", (e) => {
   if (e.source !== window || !e.data || e.data.__bc !== "request") return;
-  void handle(e.data.req as PageRequest);
+  const req = e.data.req as PageRequest;
+  // An error here usually means this page runs an older copy of Breadcrumb than the panel: say so, rather than
+  // leaving the panel to time out with "cannot find this passage".
+  handle(req).catch(() => {
+    if (req.type === "highlight") post({ __bc: "result", id: req.id, found: false, reason: "reload" });
+  });
 });
 
 // Escape, or a click in the Doc, puts the highlight away. The panel is told, so it can deselect its item.

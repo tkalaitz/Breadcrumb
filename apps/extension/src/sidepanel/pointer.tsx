@@ -7,7 +7,7 @@ import type { Bridge } from "./bridge";
 const NOTES = {
   "other-tab": "This passage is in a different Docs tab. Open that tab in the Doc, then try again.",
   missing: "Breadcrumb cannot find this passage in the Doc. The text may have changed.",
-  reload: "Reload the browser tab of the Doc to use this. Breadcrumb was installed or updated after the Doc opened.",
+  reload: "Reload the browser tab of the Doc to use this. You installed or updated Breadcrumb after the Doc opened.",
   unreachable: "Breadcrumb cannot reach the Doc. Reload the browser tab of the Doc, then try again.",
 } as const;
 
@@ -43,7 +43,7 @@ function heightOf(el: HTMLElement): LineHeight {
  * the item. Clicking the item again, Escape, or a click in the Doc puts it away.
  */
 export function usePointer(bridge: Bridge, tabId: number, docsTab: string | null) {
-  const [active, setActive] = useState<{ id: string; el: HTMLElement; shown: boolean } | null>(null);
+  const [active, setActive] = useState<{ id: string; el: HTMLElement; shown: boolean; tone: LocateTarget["tone"] } | null>(null);
   const [note, setNote] = useState<{ id: string; message: string } | null>(null);
   const current = useRef(active);
   current.current = active;
@@ -57,14 +57,23 @@ export function usePointer(bridge: Bridge, tabId: number, docsTab: string | null
     async (target: LocateTarget, el: HTMLElement) => {
       setNote(null);
       if (current.current?.id === target.id) return putAway();
-      setActive({ id: target.id, el, shown: false });
+      setActive({ id: target.id, el, shown: false, tone: target.tone });
       const settle = (shown: boolean, message?: string) => {
         setActive((a) => (a?.id !== target.id ? a : shown ? { ...a, shown } : null));
         if (message) setNote({ id: target.id, message });
       };
       try {
-        const { quote, from, to, total } = target;
-        const result = await bridge.request(tabId, { type: "bc:highlight", quote, from, to, total, docsTab, at: heightOf(el) });
+        const { quote, from, to, total, tone } = target;
+        const result = await bridge.request(tabId, {
+          type: "bc:highlight",
+          quote,
+          from,
+          to,
+          total,
+          docsTab,
+          at: heightOf(el),
+          ...(tone ? { tone } : {}),
+        });
         settle(result.found, result.found ? undefined : NOTES[result.reason ?? "missing"]);
       } catch {
         settle(false, NOTES.unreachable);
@@ -100,12 +109,22 @@ export function usePointer(bridge: Bridge, tabId: number, docsTab: string | null
   const onMove = useCallback((at: LineHeight) => void bridge.request(tabId, { type: "bc:line", at }).catch(() => {}), [bridge, tabId]);
 
   const locate: LocateProps = { onLocate: (t, el) => void onLocate(t, el), activeId: active?.id ?? null, note };
-  const line: ReactNode = active?.shown ? <LinkLine target={active.el} onMove={onMove} onLost={putAway} /> : null;
+  const line: ReactNode = active?.shown ? <LinkLine target={active.el} tone={active.tone} onMove={onMove} onLost={putAway} /> : null;
   return { locate, line, announcement: note?.message ?? "" };
 }
 
 /** The panel's half of the line: from the panel's left edge to the item, following it as the panel scrolls. */
-function LinkLine({ target, onMove, onLost }: { target: HTMLElement; onMove: (at: LineHeight) => void; onLost: () => void }) {
+function LinkLine({
+  target,
+  tone,
+  onMove,
+  onLost,
+}: {
+  target: HTMLElement;
+  tone: LocateTarget["tone"];
+  onMove: (at: LineHeight) => void;
+  onLost: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let frame = 0;
@@ -140,5 +159,5 @@ function LinkLine({ target, onMove, onLost }: { target: HTMLElement; onMove: (at
       removeEventListener("pointermove", schedule);
     };
   }, [target, onMove, onLost]);
-  return <div ref={ref} className="sp-link" aria-hidden="true" />;
+  return <div ref={ref} className={tone ? `sp-link sp-link-${tone}` : "sp-link"} aria-hidden="true" />;
 }

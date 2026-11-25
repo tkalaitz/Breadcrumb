@@ -23,8 +23,8 @@ html.report {
   --insert: #37957c;
   --delete: #141414;
   --seg-typed: #37957c;
-  --seg-paste-external: #141414;
-  --seg-block: #8a8a8a;
+  --seg-paste-external: #d9a300;
+  --seg-block: #f0d57f;
   --seg-annotated: #bdbdbd;
   --seg-other: #e0e0e0;
   color-scheme: light;
@@ -180,6 +180,16 @@ html.report .logo-light {
 }
 .report-table tr {
   break-inside: avoid;
+}
+.report-table .report-group th {
+  padding: 12px 0 6px;
+  border-bottom: 1px solid var(--border-field);
+  color: var(--text);
+  font-weight: 600;
+  break-after: avoid;
+}
+.report-lead {
+  margin: 0 0 10px;
 }
 .report-table .swatch {
   display: inline-block;

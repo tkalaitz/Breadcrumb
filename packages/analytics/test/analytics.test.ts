@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { replay, type Annotation, type EditEvent } from "@breadcrumb/protocol";
-import { analyze, buildAuthorship, pacing, paragraphNumber, viewsFromEvents } from "../src";
+import { analyze, buildAuthorship, composition, isGone, pacing, paragraphNumber, passageOf, viewsFromEvents } from "../src";
 import { eventLogArb } from "../../protocol/test/arbitraries";
 
 describe("authorship map", () => {
@@ -150,5 +150,119 @@ describe("imported histories (blocks)", () => {
   it("doesn't list short blocks in the ledger", () => {
     const events: EditEvent[] = [{ v: 1, seq: 0, t, pos: 0, del: 0, ins: "a short run", src: "block" }];
     expect(analyze(viewsFromEvents(events)).ledger).toEqual([]);
+  });
+});
+
+describe("moved text", () => {
+  const t = Date.UTC(2026, 10, 1, 12);
+  const BLOCK = Array.from({ length: 30 }, (_, i) => `moved${i}`).join(" ") + "\n";
+  const INTRO = "Intro line.\n";
+  const ev = (seq: number, pos: number, del: number, ins: string, src: EditEvent["src"]): EditEvent => ({ v: 1, seq, t: t + seq * 1000, pos, del, ins, src });
+  // A block arrives, the writer types an intro above it, then cuts the block and pastes it above the intro.
+  const cutAndPaste: EditEvent[] = [
+    ev(0, 0, 0, BLOCK, "block"),
+    ev(1, 0, 0, INTRO, "typed"),
+    ev(2, INTRO.length, BLOCK.length, "", "delete"),
+    ev(3, 0, 0, BLOCK, "paste-internal"),
+  ];
+
+  it("keeps the origin of a block that was cut and pasted", () => {
+    const result = analyze(viewsFromEvents(cutAndPaste));
+    expect(result.text).toBe(BLOCK + INTRO);
+    expect(result.spans[0]).toMatchObject({ start: 0, end: BLOCK.length, src: "block", seq: 0, moved: 3 });
+    expect(composition(result.spans).bySource).toEqual({ block: BLOCK.length, typed: INTRO.length });
+    // Both rows point at the block where it is now: the block's own row, and the move.
+    expect(result.ledger.map((e) => [e.src, e.surviving])).toEqual([
+      ["block", BLOCK.length],
+      ["paste-internal", BLOCK.length],
+    ]);
+    expect(passageOf(result.spans, 0)).toEqual({ from: 0, to: BLOCK.length });
+    expect(passageOf(result.spans, 3)).toEqual({ from: 0, to: BLOCK.length });
+  });
+
+  it("counts what is left after the moved text is edited", () => {
+    const cut = BLOCK.indexOf("moved10");
+    const events = [...cutAndPaste, ev(4, cut, "moved10 ".length, "", "delete")];
+    const result = analyze(viewsFromEvents(events));
+    expect(result.ledger[0]!.surviving).toBe(BLOCK.length - "moved10 ".length);
+    expect(passageOf(result.spans, 0)).toEqual({ from: 0, to: BLOCK.length - "moved10 ".length });
+  });
+
+  it("keeps the origin of a copy, and never counts more than 100% kept", () => {
+    const events = [ev(0, 0, 0, BLOCK, "block"), ev(1, BLOCK.length, 0, BLOCK, "paste-internal")];
+    const result = analyze(viewsFromEvents(events));
+    expect(composition(result.spans).bySource).toEqual({ block: 2 * BLOCK.length });
+    expect(result.ledger[0]!.surviving).toBe(BLOCK.length);
+  });
+
+  it("treats a move it can't trace as its own source", () => {
+    const events = [ev(0, 0, 0, BLOCK, "paste-internal")];
+    const { spans } = buildAuthorship(viewsFromEvents(events));
+    expect(spans).toEqual([{ start: 0, end: BLOCK.length, src: "paste-internal", session: 0, seq: 0 }]);
+  });
+
+  it("points at the biggest piece when a passage is split far apart", () => {
+    const filler = "x".repeat(300) + "\n";
+    const half = BLOCK.indexOf("moved20");
+    // Most of the block is cut and pasted after 300 characters of new text; the rest stays at the top.
+    const events = [
+      ev(0, 0, 0, BLOCK, "block"),
+      ev(1, BLOCK.length, 0, filler, "typed"),
+      ev(2, 0, half, "", "delete"),
+      ev(3, BLOCK.length - half + filler.length, 0, BLOCK.slice(0, half), "paste-internal"),
+    ];
+    const result = analyze(viewsFromEvents(events));
+    const at = passageOf(result.spans, 0)!;
+    expect(result.text.slice(at.from, at.to)).toBe(BLOCK.slice(0, half));
+  });
+});
+
+describe("pastes that are gone", () => {
+  const t = Date.UTC(2026, 10, 1, 12);
+  const later = t + 2 * 3_600_000; // a new session
+  const BLOCK = Array.from({ length: 30 }, (_, i) => `pasted${i}`).join(" ") + "\n";
+  const OWN = "My own version of this paragraph, written again.\n";
+  const INTRO = "An introduction I typed.\n";
+  const OUTRO = "A conclusion I typed.\n";
+  const ev = (seq: number, at: number, pos: number, del: number, ins: string, src: EditEvent["src"]): EditEvent => ({ v: 1, seq, t: at, pos, del, ins, src });
+
+  it("says when a rewritten paste was removed, and what was written in its place", () => {
+    const events = [ev(0, t, 0, 0, BLOCK, "block"), ev(1, later, 0, BLOCK.length, "", "delete"), ev(2, later + 1000, 0, 0, OWN, "typed")];
+    const { ledger, text } = analyze(viewsFromEvents(events));
+    const entry = ledger[0]!;
+    expect(isGone(entry)).toBe(true);
+    expect(entry.keptWords).toBe(0);
+    expect(entry.cut).toEqual({ first: later, last: later, sessions: 1 });
+    expect(text.slice(entry.place!.from, entry.place!.to)).toBe(OWN.trimEnd());
+    expect(entry.place!.at).toBe(0);
+  });
+
+  it("doesn't show an older neighbouring paragraph as the replacement", () => {
+    const events = [
+      ev(0, t, 0, 0, INTRO, "typed"),
+      ev(1, t + 1000, INTRO.length, 0, BLOCK, "block"),
+      ev(2, t + 2000, INTRO.length + BLOCK.length, 0, OUTRO, "typed"),
+      ev(3, later, INTRO.length, BLOCK.length, "", "delete"),
+    ];
+    const entry = analyze(viewsFromEvents(events)).ledger[0]!;
+    expect(isGone(entry)).toBe(true);
+    expect(entry.cut?.sessions).toBe(1);
+    expect(entry.place).toBeUndefined();
+  });
+
+  it("counts a paste with only a word or two left as gone", () => {
+    const keep = "pasted0 pasted1 ";
+    const events = [ev(0, t, 0, 0, BLOCK, "block"), ev(1, later, keep.length, BLOCK.length - keep.length - 1, "", "delete")];
+    const entry = analyze(viewsFromEvents(events)).ledger[0]!;
+    expect(entry.surviving).toBeGreaterThan(0);
+    expect(entry.keptWords).toBe(2);
+    expect(isGone(entry)).toBe(true);
+  });
+
+  it("keeps a paste that is still there out of the gone group", () => {
+    const entry = analyze(viewsFromEvents([ev(0, t, 0, 0, BLOCK, "block")])).ledger[0]!;
+    expect(entry.keptWords).toBe(30);
+    expect(isGone(entry)).toBe(false);
+    expect(entry.cut).toBeUndefined();
   });
 });

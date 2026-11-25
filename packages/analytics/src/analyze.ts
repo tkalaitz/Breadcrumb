@@ -28,9 +28,9 @@ export interface AnalyzeOptions {
 /** Every analytic in one pass. Used identically by the student's live panel and the reviewer's view. */
 export function analyze(views: SessionView[], options: AnalyzeOptions = {}): Analysis {
   const annotations = options.annotations ?? [];
-  const { spans, text } = buildAuthorship(views, annotations);
+  const { spans, text, cuts } = buildAuthorship(views, annotations);
   const rhythm = revisionRhythm(views);
-  const ledger = pasteLedger(views, spans, annotations);
+  const ledger = pasteLedger(views, spans, annotations, { text, cuts });
   return {
     views,
     text,
