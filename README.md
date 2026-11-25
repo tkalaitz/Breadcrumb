@@ -27,5 +27,5 @@ npm run seed         # writes and verifies samples/*.bpt.json
 npm run build        # Chrome extension in apps/extension/dist
 npm run dev          # side panel against a simulated Doc at http://localhost:5174/sidepanel.html
 npm run dev:chrome   # development build that rebuilds on save and reloads itself in Chrome
-python3 scripts/brand.py # regenerate logo variants and icons from "brand/logo 3.png" (needs Pillow)
+python3 scripts/brand.py # regenerate logo variants and icons from brand/breadcrumb-logo.png (needs Pillow)
 ```

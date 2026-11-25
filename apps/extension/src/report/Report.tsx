@@ -76,7 +76,7 @@ export function Report({ data }: { data: ReportData }) {
   return (
     <article className="report-page">
       <header className="report-head">
-        <Logo height={28} />
+        <Logo height={20} />
         <span>Writing process report</span>
       </header>
 
