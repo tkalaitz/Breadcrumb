@@ -65,7 +65,7 @@ export function buildFixture(): { title: string; changelog: ChangelogEntry[]; si
   const signals: DocsSignal[] = essay
     .filter((e) => e.src === "paste-external")
     .map((e) => ({ kind: "paste", t: e.t - 800, hash: matchHash(e.ins), length: e.ins.length }));
-  return { title: "The Margins (simulated Doc)", changelog, signals };
+  return { title: "My Essay", changelog, signals };
 }
 
 /** Serves the simulated Doc through the same interface the real extension uses, with a little latency. */
