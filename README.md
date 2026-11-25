@@ -1,39 +1,125 @@
 # Breadcrumb
 
-A Chrome extension for Google Docs that shows how a piece of writing was made: sessions, revisions and where the text came from. Writers see their own process. Reviewers with edit access see the same history, read straight from Google. See [SPEC.md](SPEC.md), section 16.
+<img src="docs/images/panel.png" width="300" align="right" alt="The Breadcrumb side panel: a summary of how a Doc was written, and a chart of its word count over time.">
 
-## Install
+Breadcrumb is a Chrome extension that shows how a Google Doc was written. It shows when the writer worked, how much they wrote at a time, and where the text came from. It opens in a side panel next to the Doc.
+
+Writers use it to see their own process and to explain it before anyone asks. Teachers and other reviewers use it to understand a draft before they talk with the writer about it.
+
+Breadcrumb reports facts from the Doc's edit history and marks places to ask about. It doesn't decide whether text is original, and it doesn't detect AI.
+
+**[Download the latest version](https://github.com/tkalaitz/Breadcrumb/releases/latest)**
+
+<br clear="right">
+
+## Before you begin
+
+Make sure that you have the following:
+
+- Chrome on a desktop or laptop computer, version 116 or later. Breadcrumb doesn't work on phones or in other browsers.
+- A Google account that is signed in to Google Docs in Chrome.
+- Edit access to the Doc that you want to look at. Google shares a Doc's edit history only with people who can edit it.
+
+## Download Breadcrumb
 
 1. Go to [the latest release](https://github.com/tkalaitz/Breadcrumb/releases/latest).
-2. Under **Assets**, click **Breadcrumb-<version>.zip** to download it. Don't download "Source code": that's the code, not the extension.
-3. Unzip the file and follow **How to install.txt** inside it. In short: go to `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and select the **Breadcrumb** folder.
+2. Under **Assets**, click the zip file named **Breadcrumb** with a version number, such as **Breadcrumb-0.1.2.zip**. Your browser saves the file, usually in your Downloads folder.
 
-Breadcrumb works in desktop Chrome, on Google Docs that you can edit.
+Don't download **Source code (zip)**. That file has the code of Breadcrumb, not the extension.
 
-## Status
+## Install Breadcrumb
 
-Done: M1 (protocol + analytics) and the Google Docs extension, with writer and reviewer views. Sealing a verifiable record from the extension is next.
+Breadcrumb isn't in the Chrome Web Store, so you install it from the zip file in developer mode. It takes about a minute.
 
-Breadcrumb started as a standalone web editor (M2). It was removed on 2026-11-24, since writers shouldn't have to leave Google Docs. Its last version is in the git history (commit `4b7fd83`).
+1. In your Downloads folder, unzip the file. It contains a **Breadcrumb** folder and a short file, **How to install.txt**, with these same steps.
+2. Move the **Breadcrumb** folder to a place where it can stay, such as your Documents folder. Chrome loads the extension from this folder each time you open Chrome, so don't delete or rename the folder.
+3. In Chrome, go to `chrome://extensions`.
+4. At the top right of the page, turn on **Developer mode**.
+5. Click **Load unpacked**, and then select the **Breadcrumb** folder. A card for **Breadcrumb for Google Docs** appears on the page.
+6. Optional: To keep Breadcrumb in the toolbar, click **Extensions** (the puzzle-piece icon), and then click **Pin** next to **Breadcrumb for Google Docs**.
 
-| Package | What it does |
-|---|---|
-| `packages/protocol` | Event schema, sessions, salted Merkle tree, redaction checkpoints, Ed25519 signing, bundle sealing and verification, signed feedback |
-| `packages/analytics` | Authorship map, pacing, revision rhythm, revision heatmap, paste ledger, conversation prompts |
-| `packages/samples` | A simulated writer and four demo histories, used by tests and the extension's preview |
-| `packages/gdocs` | Converts Google Docs' revision log into Breadcrumb events (per Docs tab), with live paste/IME matching |
-| `packages/ui` | React UI for the side panel: summary, process panel, charts, annotation dialog, tooltips, styles |
-| `apps/extension` | Chrome extension: the process panel next to any Google Doc ([how to load it](apps/extension/README.md)) |
+Chrome might show a notice about extensions in developer mode. This notice is normal for extensions that don't come from the Chrome Web Store.
 
-## Commands
+## Open Breadcrumb on a Doc
 
-```bash
-npm install          # Node 22+ (WebCrypto Ed25519)
-npm test             # unit + property tests
-npm run typecheck
-npm run seed         # writes and verifies samples/*.bpt.json
-npm run build        # Chrome extension in apps/extension/dist
-npm run dev          # side panel against a simulated Doc at http://localhost:5174/sidepanel.html
-npm run dev:chrome   # development build that rebuilds on save and reloads itself in Chrome
-python3 scripts/brand.py # regenerate logo variants and icons from brand/breadcrumb-logo.png (needs Pillow)
-```
+1. Open a Google Doc that you can edit. A Doc that you wrote over a few days shows the most.
+2. In the Chrome toolbar, click **Breadcrumb**. The side panel opens next to the Doc.
+3. Wait while Breadcrumb reads the Doc's edit history. For a long Doc, the first read can take a minute. After that, Breadcrumb reads only the new edits.
+
+The first time that you open Breadcrumb, a short tour points at each part of the panel. To see the tour again, click **?** at the top of the panel.
+
+If the panel says that you need edit access, ask the Doc's owner to share the Doc with you as an Editor.
+
+### Writer and reviewer views
+
+Breadcrumb chooses a view from who wrote the text. If you added most of the text, or at least 20% of it, you see the writer's view. Otherwise, you see the reviewer's view. Both views show the same data. To change the view, use **View as** at the top of the panel.
+
+- **Writer's view:** you can add a comment to a paste, a block, or a session to explain it. For example: "These are my own notes from another file." Comments stay in your browser, and reviewers don't see them yet.
+- **Reviewer's view:** read-only, and marked **From Google Docs**, because the history comes from Google's servers, not from the writer's computer.
+
+### Invite a reviewer
+
+A reviewer needs Editor access to the Doc, because Google shows the edit history only to editors. Editors can also change the Doc.
+
+1. In the writer's view, click **Invite a reviewer** under the title of the Doc. Breadcrumb opens the Share box of the Doc.
+2. Type the email address of your reviewer.
+3. Set their access to **Editor**.
+4. Click **Send**.
+
+Your reviewer then installs Breadcrumb and opens the Doc. Breadcrumb shows them the reviewer's view. Breadcrumb never shares anything itself: you choose who gets access in the Share box of Google Docs.
+
+## What the panel shows
+
+The parts of the panel, from top to bottom:
+
+| Part | What it shows |
+| --- | --- |
+| Summary | A few sentences on when the Doc was written, how much at a time, and where the text came from. |
+| Word count over time | A line chart of the number of words in the draft. Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions. |
+| Who wrote this | Each account's share of the added text. Appears only when more than one account edited the Doc. |
+| Questions | Places where the edit history shows what happened, but not why, such as a long paste. Only the writer can answer them. |
+| Text sources | The share of the text that the writer typed, pasted, or added in one block. **Text sources by paragraph** shows the same mix for each paragraph, from the top of the Doc. |
+| Pasted text | Text that arrived in one edit, in two groups: **Pasted and unedited**, and **Pasted and revised or deleted**. For a deleted passage, it shows when the writer deleted it and what the writer wrote in its place. |
+| Sessions | The characters added and deleted on each day, and the list of writing sessions. A new session starts after a break of 10 minutes or more. |
+
+| Color | Meaning |
+| --- | --- |
+| Mint | Text that the writer typed. |
+| Yellow | Text that arrived in one edit. Solid yellow is text that Breadcrumb saw pasted. Pale yellow is a block of unknown origin. |
+| Orange | A question to ask. |
+
+Click a question, a bar in **Text sources by paragraph**, or a row in **Pasted text** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. To save the whole analysis as a PDF, click **Export report**.
+
+### What Breadcrumb can't tell
+
+- The edit history records what changed and when, but not where text came from. A large block can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in another app. Breadcrumb labels all of these **Added in one block**.
+- Breadcrumb labels text **Pasted from elsewhere** only when it saw the paste on the writer's computer while the Doc was open. Only the writer sees this label. Reviewers see the same text as **Added in one block**.
+- Breadcrumb reads an internal Google Docs feature that Google doesn't document. If Google changes it, Breadcrumb can stop working until it's updated.
+
+## Your data
+
+Breadcrumb sends no data to any server except Google Docs, and it has no server of its own.
+
+- **What it reads:** the edit history of the Doc that is open, from Google Docs, with your own Google account. It can see only Docs that you can already edit.
+- **What it keeps:** a copy of each Doc's converted history and your comments, stored in this browser on this computer.
+- **What it notes while a Doc is open:** pastes, drops, and input-method events, kept as fingerprints of the text, never the text itself. These notes let the writer's view label a paste as **Pasted from elsewhere**.
+- **What Chrome asks you to allow:** the side panel, storage in the browser, and access to pages on `docs.google.com/document`.
+
+When you remove Breadcrumb, Chrome deletes everything that it stored.
+
+## Update or remove Breadcrumb
+
+Breadcrumb doesn't update itself. Each new version is a new release on GitHub, with a higher number in its file name. To install a new version:
+
+1. Download the new zip from [the latest release](https://github.com/tkalaitz/Breadcrumb/releases/latest).
+2. Delete the old **Breadcrumb** folder.
+3. Unzip the new version, and put its **Breadcrumb** folder in the same place.
+4. In Chrome, go to `chrome://extensions`.
+5. On the **Breadcrumb for Google Docs** card, click the reload arrow.
+6. Reload the Google Docs tabs that are open.
+
+To remove Breadcrumb, go to `chrome://extensions`, and then click **Remove** on the **Breadcrumb for Google Docs** card. Chrome deletes the data that Breadcrumb stored.
+
+## For developers
+
+For the code, how to build and test it, and how to publish a release, see [DEVELOPING.md](DEVELOPING.md).
