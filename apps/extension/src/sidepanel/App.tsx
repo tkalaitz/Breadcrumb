@@ -482,7 +482,7 @@ function Shell({ children, action }: { children: React.ReactNode; action?: React
   return (
     <div className="sp">
       <header className="sp-header">
-        <Logo height={18} />
+        <Logo height={26} />
         <span className="sp-header-end">
           {action}
           <span className="sp-tour-target" data-tour="privacy">
