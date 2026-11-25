@@ -34,6 +34,11 @@ export const TOUR: Record<Perspective, TourStep[]> = {
       body: "Switch to Reviewer to preview the view that an instructor with edit access gets.",
     },
     {
+      target: "invite",
+      title: "Invite a reviewer",
+      body: "This opens the Share box of the Doc. Give your reviewer Editor access, so that they can see this history in Breadcrumb.",
+    },
+    {
       target: "export",
       title: "Export a report",
       body: "Save the whole analysis as a PDF, to keep or to share.",

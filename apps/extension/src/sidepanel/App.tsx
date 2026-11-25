@@ -32,6 +32,7 @@ import { loadAnnotations, loadImport, loadTourSeen, loadViewAs, saveAnnotations,
 import { usePointer } from "./pointer";
 import { Tour } from "./Tour";
 import { TOUR } from "./tourSteps";
+import { InviteReviewer } from "./InviteReviewer";
 import { ViewAsSwitch } from "./ViewAsSwitch";
 
 const CHUNK = 500;
@@ -291,6 +292,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
       <div className="sp-doc">
         <h1 className="sp-title">{info.title || "Untitled document"}</h1>
         <SyncLine sync={sync} revisions={state.lastRevision} onRetry={onRetry} />
+        {!reviewer && <InviteReviewer bridge={bridge} tabId={view.tabId} />}
       </div>
 
       {/* One row of controls: which Docs tab, and whose view. */}

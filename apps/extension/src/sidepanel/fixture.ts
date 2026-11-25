@@ -96,6 +96,8 @@ export function fixtureBridge(): Bridge {
         case "bc:line":
         case "bc:clear":
           return null as never;
+        case "bc:share":
+          return { opened: !new URLSearchParams(location.search).has("noshare"), summary: "Private to only me" } as never;
       }
     },
     // Live paste signals are stored on the writer's computer, so a reviewer's browser has none.

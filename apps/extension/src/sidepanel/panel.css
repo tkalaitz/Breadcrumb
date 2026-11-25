@@ -20,6 +20,44 @@
   align-items: center;
   gap: 6px;
 }
+/* Writer's view: invite a reviewer through the Doc's Share box. */
+/* A button with an orange edge and icon: the reviewer is the person who asks the questions, which are orange too. */
+.sp-invite-button {
+  justify-self: start;
+  margin-top: 6px;
+  border-color: var(--caution);
+}
+.sp-invite-button svg {
+  color: var(--caution);
+}
+.sp-invite-button:hover {
+  background: color-mix(in srgb, var(--caution) 10%, var(--surface));
+}
+.sp-invite {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sp-invite p {
+  margin: 0;
+}
+.sp-invite ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.sp-invite li + li {
+  margin-top: 4px;
+}
+.sp-invite-actions {
+  display: flex;
+  gap: 16px;
+}
 .sp-header .button:disabled {
   color: var(--text-disabled);
   cursor: default;
@@ -55,10 +93,11 @@
 }
 
 /* One row of controls. With Docs tabs, the tab picker and the view switch share it. */
+/* Labels and controls line up at the top, so "Use automatic view" under the buttons doesn't push the Docs tab down. */
 .sp-controls {
   display: grid;
   gap: 12px;
-  align-items: end;
+  align-items: start;
   padding: 0 4px;
 }
 .sp-controls-2 {

@@ -7,7 +7,7 @@
  *    a paste from text that merely arrived in one block. The text itself is never stored.
  */
 import { findLatestRevision, matchHash, parseRevisionsResponse, parseSignedInUser, type DocsSignal } from "@breadcrumb/gdocs";
-import { DOC_URL, signalsKey, type DocInfo, type HighlightResult, type PageEvent, type PanelRequest, type Reply } from "./messages";
+import { DOC_URL, signalsKey, type DocInfo, type HighlightResult, type PageEvent, type PanelRequest, type Reply, type ShareResult } from "./messages";
 
 const MAX_SIGNALS = 2_000;
 const CHUNK_GUARD = 2_000; // never ask Docs for more than this many revisions at once
@@ -62,6 +62,8 @@ async function handle(req: PanelRequest): Promise<unknown> {
     case "bc:clear":
       toPage({ type: "clear" });
       return null;
+    case "bc:share":
+      return openShare();
     case "bc:range": {
       if (req.end < req.start || req.end - req.start >= CHUNK_GUARD) throw new Error("Breadcrumb asked Google Docs for a part of the edit history that is not valid. Try again.");
       const res = await loadRange(req.start, req.end);
@@ -70,6 +72,30 @@ async function handle(req: PanelRequest): Promise<unknown> {
       return parseRevisionsResponse(await res.text());
     }
   }
+}
+
+/**
+ * Opens Docs' own Share box, as if the writer clicked Share. Breadcrumb never shares anything itself: the writer types
+ * the reviewer's address and chooses their access in Google's box.
+ */
+function openShare(): ShareResult {
+  const box = document.querySelector<HTMLElement>("#docs-titlebar-share-client-button");
+  const button =
+    box?.querySelector<HTMLElement>('[role="button"]') ?? document.querySelector<HTMLElement>('[role="button"][aria-label="Share"]');
+  let summary: string | null = null;
+  try {
+    // Docs keeps who can open the Doc on the Share button, as JSON. Undocumented, so only a nice-to-have.
+    const state = JSON.parse(box?.getAttribute("vsjson") ?? "null") as { summary?: unknown } | null;
+    if (typeof state?.summary === "string" && state.summary) summary = state.summary;
+  } catch {
+    /* no summary */
+  }
+  if (!button) return { opened: false, summary };
+  const r = button.getBoundingClientRect();
+  const at: MouseEventInit = { bubbles: true, cancelable: true, view: window, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 };
+  // Docs' buttons answer to the whole press, not only to "click".
+  for (const type of ["mouseover", "mousedown", "mouseup", "click"]) button.dispatchEvent(new MouseEvent(type, at));
+  return { opened: true, summary };
 }
 
 // ---------------------------------------------------------------------------

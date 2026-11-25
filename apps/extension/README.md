@@ -43,6 +43,7 @@ This builds the release version and zips it with `INSTALL.txt` (as "How to insta
 Breadcrumb uses Google Docs sharing as its permission system. Google only shares a Doc's edit history with people who can **edit** it, so:
 
 - **The writer** (whoever wrote most of the text, or at least 20% of it) sees **Summary**, can add comments to pastes, blocks and sessions, and is told plainly that anyone with edit access can see the same view.
+- **To invite a reviewer,** the writer clicks **Invite a reviewer** under the Doc's title. Breadcrumb opens the Doc's own Share box and says to give the reviewer **Editor** access, because Google shows the edit history only to editors. Breadcrumb never shares anything itself: the writer types the address and clicks Send in Google's box.
 - **A reviewer** with edit access (say, an instructor the student shared the Doc with as an Editor) sees **Summary**: the same data, read-only. It's marked *From Google Docs*, because the history comes from Google's servers rather than the writer's computer. There's also a "Who wrote this" breakdown when more than one account edited the tab.
 - **Someone with comment or view access** gets a screen explaining that the writer needs to share the Doc with them as an Editor.
 

@@ -7,7 +7,17 @@ export type PanelRequest =
   | { type: "bc:range"; start: number; end: number }
   | HighlightRequest
   | { type: "bc:line"; at: LineHeight }
-  | { type: "bc:clear" };
+  | { type: "bc:clear" }
+  | { type: "bc:share" };
+
+/**
+ * Opening Docs' own Share box, for the writer to invite a reviewer. `summary` is who can open the Doc now, as Docs
+ * words it ("Private to only me"), when the page says.
+ */
+export interface ShareResult {
+  opened: boolean;
+  summary: string | null;
+}
 
 /**
  * Where the panel's half of the line meets the page: the height of the panel item.
@@ -67,9 +77,11 @@ export type PanelResponse<R extends PanelRequest> = R extends { type: "bc:info" 
     ? { latest: number }
     : R extends { type: "bc:highlight" }
       ? HighlightResult
-      : R extends { type: "bc:line" } | { type: "bc:clear" }
-        ? null
-        : { changelog: ChangelogEntry[] };
+      : R extends { type: "bc:share" }
+        ? ShareResult
+        : R extends { type: "bc:line" } | { type: "bc:clear" }
+          ? null
+          : { changelog: ChangelogEntry[] };
 
 export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 
