@@ -36,7 +36,7 @@ There's no need to remove and reinstall the extension after a change. Either:
 npm run package
 ```
 
-This builds the release version and zips it with `INSTALL.txt` (as "How to install.txt") into `release/Breadcrumb-<version>.zip`. The version comes from `public/manifest.json`; raise it for each copy you share, so people can tell copies apart. It doesn't touch `dist/`, so a running `dev:chrome` carries on. People install the zip with **Load unpacked** in Chrome's developer mode.
+This builds the release version and zips it with `INSTALL.txt` (as "How to install.txt") into `release/Breadcrumb-<version>.zip`. To share it, attach the zip to a GitHub release (`gh release create v<version> release/Breadcrumb-<version>.zip`); the repository README links to the latest one. The version comes from `public/manifest.json`; raise it for each copy you share, so people can tell copies apart. It doesn't touch `dist/`, so a running `dev:chrome` carries on. People install the zip with **Load unpacked** in Chrome's developer mode.
 
 ## Writers and reviewers
 
