@@ -2,11 +2,11 @@
 
 <img src="docs/images/panel.png" width="300" align="right" alt="The Breadcrumb side panel: a summary of how a Doc was written, and a chart of its word count over time.">
 
-Breadcrumb is a Chrome extension that shows how a Google Doc was written. It shows when the writer worked, how much they wrote at a time, and where the text came from. It opens in a side panel next to the Doc.
+Breadcrumb is a Chrome extension that helps reveal textual provenance by exposing the writing process for a given Google Doc. It displays when the writer worked, how much they wrote at a time, and whether the text was typed or pasted. It opens in a side panel next to the Doc.
 
-Writers use it to see their own process and to explain it before anyone asks. Teachers and other reviewers use it to understand a draft before they talk with the writer about it.
+Writers use it to see their own process and to preemptively explain any questionable "pastes." Teachers and other reviewers use it to understand the writer's process.
 
-Breadcrumb reports facts from the Doc's edit history and marks places to ask about. It doesn't decide whether text is original, and it doesn't detect AI.
+Breadcrumb reports facts from the Doc's edit history and marks places to ask about. It doesn't determine whether text is original, and it doesn't detect AI.
 
 **[Download the latest version](https://github.com/tkalaitz/Breadcrumb/releases/latest)**
 
