@@ -27,6 +27,9 @@ html.report {
   --seg-block: #f0d57f;
   --seg-annotated: #bdbdbd;
   --seg-other: #e0e0e0;
+  --seg-paste-edge: #b38600;
+  --seg-annotated-edge: #8a8a8a;
+  --seg-other-edge: #8a8a8a;
   color-scheme: light;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;

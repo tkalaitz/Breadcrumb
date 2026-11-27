@@ -101,7 +101,7 @@ Click a question, a bar in **Text sources by paragraph**, or a row in **Pasted t
 Breadcrumb sends no data to any server except Google Docs, and it has no server of its own.
 
 - **What it reads:** the edit history of the Doc that is open, from Google Docs, with your own Google account. It can see only Docs that you can already edit.
-- **What it keeps:** a copy of each Doc's converted history and your comments, stored in this browser on this computer.
+- **What it keeps:** a copy of each Doc's converted history, and your comments, stored in this browser on this computer. The copy of a Doc's history stays for 14 days after you last open the Doc. To delete it sooner, click **Forget it now** at the bottom of the panel. Your comments stay until you delete them.
 - **What it notes while a Doc is open:** pastes, drops, and input-method events, kept as fingerprints of the text, never the text itself. These notes let the writer's view label a paste as **Pasted from elsewhere**.
 - **What Chrome asks you to allow:** the side panel, storage in the browser, and access to pages on `docs.google.com/document`.
 

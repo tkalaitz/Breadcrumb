@@ -20,6 +20,19 @@
   align-items: center;
   gap: 6px;
 }
+/* The foot of the panel: how long the Doc's history stays in this browser. */
+.sp-cache {
+  margin: 4px 4px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.sp-cache .link-button {
+  font-size: 12px;
+}
+
 /* Writer's view: invite a reviewer through the Doc's Share box. */
 /* A button with an orange edge and icon: the reviewer is the person who asks the questions, which are orange too. */
 .sp-invite-button {

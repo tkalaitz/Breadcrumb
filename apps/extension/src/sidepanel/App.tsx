@@ -28,7 +28,19 @@ import {
 } from "@breadcrumb/ui";
 import type { DocInfo } from "../messages";
 import { NotConnectedError, type Bridge } from "./bridge";
-import { loadAnnotations, loadImport, loadTourSeen, loadViewAs, saveAnnotations, saveImport, saveTourSeen, saveViewAs } from "./store";
+import {
+  forgetImport,
+  KEEP_DAYS,
+  loadAnnotations,
+  loadImport,
+  loadTourSeen,
+  loadViewAs,
+  saveAnnotations,
+  saveImport,
+  saveTourSeen,
+  saveViewAs,
+  sweepImports,
+} from "./store";
 import { usePointer } from "./pointer";
 import { Tour } from "./Tour";
 import { TOUR } from "./tourSteps";
@@ -147,6 +159,8 @@ function useDocHistory(bridge: Bridge) {
 
 export function App({ bridge }: { bridge: Bridge }) {
   const { view, retry } = useDocHistory(bridge);
+  // Histories of Docs not opened for a while are deleted (see KEEP_DAYS).
+  useEffect(() => void sweepImports(), []);
 
   if (view.kind === "starting") return <Shell>{null}</Shell>;
   if (view.kind === "no-doc") {
@@ -358,6 +372,8 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
         onClose={() => setAnnotating(null)}
       />
 
+      <CacheNote docId={info.docId} />
+
       {touring && analysis && <Tour key={touring} steps={TOUR[touring]} onClose={endTour} />}
     </Shell>
   );
@@ -382,8 +398,32 @@ const REVIEWER_ABOUT: TipContent = [
 const PRIVACY: TipContent = [
   "Breadcrumb uses your Google account to read the edit history of a Doc from Google.",
   "Breadcrumb records pastes while a Doc is open in this browser.",
+  `This browser keeps a copy of each Doc's edit history for ${KEEP_DAYS} days after you last open the Doc.`,
   "Breadcrumb sends no data to other servers.",
 ];
+
+/**
+ * The foot of the panel: how long this browser keeps the Doc's history, and a way to delete it now (for example, on
+ * a shared computer). The writer's comments are not deleted.
+ */
+function CacheNote({ docId }: { docId: string }) {
+  const [gone, setGone] = useState(false);
+  useEffect(() => setGone(false), [docId]);
+  return (
+    <p className="sp-cache" role="status">
+      {gone ? (
+        "Breadcrumb deleted its copy of this Doc's history from this browser. It reads the history from Google again the next time that you open the Doc."
+      ) : (
+        <>
+          This browser keeps a copy of this Doc's edit history for {KEEP_DAYS} days after you last open it.{" "}
+          <button type="button" className="link-button" onClick={() => void forgetImport(docId).then(() => setGone(true))}>
+            Forget it now
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
 
 function Contributors({
   state,

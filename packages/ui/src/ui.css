@@ -42,6 +42,11 @@
   --seg-block: #f0d57f;
   --seg-annotated: #bdbdbd;
   --seg-other: #e0e0e0;
+  /* Edges for the light fills above, so every chart mark meets 3:1 against the card (WCAG 1.4.11):
+     a deep yellow for the yellows (3.3:1 on white), a mid grey for the greys (3.4:1). */
+  --seg-paste-edge: #b38600;
+  --seg-annotated-edge: #8a8a8a;
+  --seg-other-edge: #8a8a8a;
 
   --pill-bg: #eeeeee;
   --pill-ink: #3d3d3d;
@@ -84,6 +89,10 @@
     --seg-block: #8a7631;
     --seg-annotated: #5c5c5c;
     --seg-other: #3a3a3a;
+    /* On the dark card the yellows already pass; the greys need an edge (5.2:1 and 3.6:1). */
+    --seg-paste-edge: transparent;
+    --seg-annotated-edge: #8f8f8f;
+    --seg-other-edge: #6e6e6e;
     --pill-bg: #262626;
     --pill-ink: #d4d4d4;
     color-scheme: dark;
@@ -525,10 +534,10 @@ h3 {
   height: 10px;
 }
 .seg-typed { background: var(--seg-typed); }
-.seg-paste-external { background: var(--seg-paste-external); }
-.seg-block { background: var(--seg-block); }
-.seg-annotated { background: var(--seg-annotated); }
-.seg-other { background: var(--seg-other); }
+.seg-paste-external { background: var(--seg-paste-external); box-shadow: inset 0 0 0 1px var(--seg-paste-edge); }
+.seg-block { background: var(--seg-block); box-shadow: inset 0 0 0 1px var(--seg-paste-edge); }
+.seg-annotated { background: var(--seg-annotated); box-shadow: inset 0 0 0 1px var(--seg-annotated-edge); }
+.seg-other { background: var(--seg-other); box-shadow: inset 0 0 0 1px var(--seg-other-edge); }
 
 .data-table {
   width: 100%;

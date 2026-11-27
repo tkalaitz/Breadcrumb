@@ -36,7 +36,7 @@ There's no need to remove and reinstall the extension after a change. Either:
 npm run package
 ```
 
-This builds the release version and zips it with `INSTALL.txt` (as "How to install.txt") into `release/Breadcrumb-<version>.zip`. To share it, attach the zip to a GitHub release (`gh release create v<version> release/Breadcrumb-<version>.zip`); the repository README links to the latest one. The version comes from `public/manifest.json`; raise it for each copy you share, so people can tell copies apart. It doesn't touch `dist/`, so a running `dev:chrome` carries on. People install the zip with **Load unpacked** in Chrome's developer mode.
+This builds the release version and zips it with `INSTALL.txt` (as "How to install.txt") into `release/Breadcrumb-<version>.zip`. It also makes `release/Breadcrumb-<version>-webstore.zip`, with `manifest.json` at the root, for the Chrome Web Store. To share it, attach the zip to a GitHub release (`gh release create v<version> release/Breadcrumb-<version>.zip`); the repository README links to the latest one. The version comes from `public/manifest.json`; raise it for each copy you share, so people can tell copies apart. It doesn't touch `dist/`, so a running `dev:chrome` carries on. People install the zip with **Load unpacked** in Chrome's developer mode.
 
 ## Writers and reviewers
 
@@ -58,7 +58,7 @@ To preview both views without Chrome: `npm run dev`, then open `/sidepanel.html`
 ## How it works
 
 - **Content script** (`src/content.ts`, runs in Docs tabs): fetches the Doc's revision log from `docs.google.com` with the page's own session, on request from the panel. While the Doc is open it also notes paste, drop and IME events as hashes of the text (never the text) in `chrome.storage.local`.
-- **Side panel** (`src/sidepanel/`): converts the log with `@breadcrumb/gdocs`, caches the result in IndexedDB so reopening only fetches new revisions, polls every 8 seconds while open, and renders the shared `ProcessPanel` from `@breadcrumb/ui`. Annotations are stored per Doc and Docs tab.
+- **Side panel** (`src/sidepanel/`): converts the log with `@breadcrumb/gdocs`, caches the result in IndexedDB so reopening only fetches new revisions, polls every 8 seconds while open, and renders the shared `ProcessPanel` from `@breadcrumb/ui`. A cached history holds the Doc's text, so it is deleted 14 days after the Doc was last opened (`KEEP_DAYS` in `store.ts`), or at once with **Forget it now** at the foot of the panel. Annotations are stored per Doc and Docs tab, and are never deleted automatically.
 - **Permissions:** `sidePanel`, `storage`, and access to `https://docs.google.com/document/*`. Nothing is sent anywhere except the requests Docs itself serves.
 
 ## Developing the panel without Chrome

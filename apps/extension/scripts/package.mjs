@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 /**
- * npm run package: a copy of Breadcrumb to share, for people who install it with "Load unpacked".
- * Builds the release version into a folder of its own, adds INSTALL.txt as "How to install.txt", and zips both as
- * release/Breadcrumb-<version>.zip at the root of the repository. dist/ (and a running dev:chrome) stay as they are.
+ * npm run package: Breadcrumb's release version, as two zips at the root of the repository.
+ * - release/Breadcrumb-<version>.zip: a Breadcrumb folder and "How to install.txt", for people who install it with
+ *   "Load unpacked" (attach it to a GitHub release).
+ * - release/Breadcrumb-<version>-webstore.zip: the extension's files with manifest.json at the root, which is what
+ *   the Chrome Web Store asks for.
+ * dist/ (and a running dev:chrome) stay as they are.
  */
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -24,7 +27,10 @@ build("-c", "vite.painted.config.ts");
 cpSync(join(app, "INSTALL.txt"), join(stage, "How to install.txt"));
 
 const zip = join(release, `Breadcrumb-${version}.zip`);
+const store = join(release, `Breadcrumb-${version}-webstore.zip`);
 rmSync(zip, { force: true });
+rmSync(store, { force: true });
 execFileSync("zip", ["-q", "-r", "-X", zip, "Breadcrumb", "How to install.txt"], { cwd: stage, stdio: "inherit" });
+execFileSync("zip", ["-q", "-r", "-X", store, "."], { cwd: out, stdio: "inherit" });
 rmSync(stage, { recursive: true, force: true });
-console.log(`Made ${zip}`);
+console.log(`Made ${zip}\nMade ${store} (for the Chrome Web Store)`);
