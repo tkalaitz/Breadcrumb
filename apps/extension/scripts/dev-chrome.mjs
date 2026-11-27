@@ -72,6 +72,9 @@ async function markManifest() {
   if (manifest.name.endsWith(" (dev)")) return;
   manifest.name += " (dev)";
   manifest.host_permissions = [...(manifest.host_permissions ?? []), `http://127.0.0.1:${PORT}/*`];
+  // The release policy lets extension pages connect nowhere. The development build must reach the build number.
+  const csp = manifest.content_security_policy;
+  if (csp?.extension_pages) csp.extension_pages = csp.extension_pages.replace("connect-src 'none'", `connect-src http://127.0.0.1:${PORT}`);
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 

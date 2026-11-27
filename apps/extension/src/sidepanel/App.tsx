@@ -31,6 +31,7 @@ import {
 import type { DocInfo } from "../messages";
 import { NotConnectedError, type Bridge } from "./bridge";
 import {
+  dropImport,
   forgetImport,
   KEEP_DAYS,
   loadAnnotations,
@@ -134,6 +135,8 @@ function useDocHistory(bridge: Bridge) {
     }
     if (info.access === "no-history") {
       active.current = null;
+      // Access was removed, or never given: keep no copy of a history this account can no longer read.
+      void dropImport(tab.docId);
       setView({ kind: "no-access", info });
       return;
     }

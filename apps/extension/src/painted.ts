@@ -93,9 +93,20 @@ proto.fillText = function (this: CanvasRenderingContext2D, text: string, x: numb
 proto.clearRect = function (this: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   try {
     const canvas = this.canvas;
-    // A clear of the whole tile starts a repaint: forget what was there.
-    if (canvas instanceof HTMLCanvasElement && canvas.classList.contains(TILE) && x <= 0 && y <= 0 && w >= canvas.width / 2 && h >= canvas.height / 2) {
-      runs.set(canvas, []);
+    if (canvas instanceof HTMLCanvasElement && canvas.classList.contains(TILE)) {
+      // A clear of the whole tile starts a repaint: forget what was there.
+      if (x <= 0 && y <= 0 && w >= canvas.width / 2 && h >= canvas.height / 2) runs.set(canvas, []);
+      else {
+        // A smaller clear repaints a few lines, for example while the writer types: forget the text it wipes.
+        const list = runs.get(canvas);
+        if (list?.length) {
+          const t = this.getTransform();
+          const xs = [t.a * x + t.c * y + t.e, t.a * (x + w) + t.c * (y + h) + t.e];
+          const ys = [t.b * x + t.d * y + t.f, t.b * (x + w) + t.d * (y + h) + t.f];
+          const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+          runs.set(canvas, list.filter((r) => r.y0 < top || r.y0 > bottom || r.x1 <= left || r.x0 >= right));
+        }
+      }
     }
   } catch {
     /* never get in Docs' way */
@@ -152,10 +163,13 @@ function indexLines(lines: Line[]): Index {
   lines.forEach((line, li) => {
     let i = 0;
     for (const ch of line.text) {
-      const low = ch.toLowerCase();
-      if (WORD.test(low)) {
-        norm += low;
-        at.push([li, i]);
+      // Lower-casing can turn one character into two ("İ" into "i" and a combining dot): keep each letter of the
+      // result, as normalize() does, and point every one back at the character it came from.
+      for (const low of ch.toLowerCase()) {
+        if (WORD.test(low)) {
+          norm += low;
+          at.push([li, i]);
+        }
       }
       i += ch.length;
     }
@@ -436,8 +450,10 @@ function showsTab(docsTab: string | null): boolean {
   return (shown ?? "t.0") === docsTab;
 }
 
+/** Counts highlight requests and clears. A search that finishes after a newer one started shows nothing. */
+let latest = 0;
+
 async function handle(req: PageRequest): Promise<void> {
-  if (req.type === "clear") return clear(false);
   if (req.type === "line") {
     if (active) {
       active.at = req.at;
@@ -445,11 +461,15 @@ async function handle(req: PageRequest): Promise<void> {
     }
     return;
   }
+  const mine = ++latest;
   clear(false);
+  if (req.type === "clear") return;
   if (!showsTab(req.docsTab)) return post({ __bc: "result", id: req.id, found: false, reason: "other-tab" });
   const rects = await find(req.quote, req.from, req.total, req.landmarks ?? []);
+  if (mine !== latest) return post({ __bc: "result", id: req.id, found: false, reason: "superseded" });
   if (!rects) return post({ __bc: "result", id: req.id, found: false, reason: "missing" });
   await bringIntoView(req.quote, rects);
+  if (mine !== latest) return post({ __bc: "result", id: req.id, found: false, reason: "superseded" });
   active = open(req.quote, req.at, req.tone ?? "data");
   draw(active, locate(req.quote));
   post({ __bc: "result", id: req.id, found: true });
@@ -466,6 +486,11 @@ window.addEventListener("message", (e) => {
 });
 
 // Escape, or a click in the Doc, puts the highlight away. The panel is told, so it can deselect its item.
-addEventListener("keydown", (e) => e.key === "Escape" && clear(true), true);
-addEventListener("mousedown", () => clear(true), true);
+// A search still under way stops too.
+const putAway = () => {
+  latest++;
+  clear(true);
+};
+addEventListener("keydown", (e) => e.key === "Escape" && putAway(), true);
+addEventListener("mousedown", putAway, true);
 

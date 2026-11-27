@@ -23,7 +23,7 @@ Make sure that you have the following:
 ## Download Breadcrumb
 
 1. Go to [the latest release](https://github.com/tkalaitz/Breadcrumb/releases/latest).
-2. Under **Assets**, click the zip file named **Breadcrumb** with a version number, such as **Breadcrumb-0.1.4.zip**. Your browser saves the file, usually in your Downloads folder.
+2. Under **Assets**, click the zip file named **Breadcrumb** with a version number, such as **Breadcrumb-0.1.5.zip**. Your browser saves the file, usually in your Downloads folder.
 
 Don't download **Source code (zip)**. That file has the code of Breadcrumb, not the extension.
 

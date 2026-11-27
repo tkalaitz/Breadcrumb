@@ -147,14 +147,24 @@ chrome.runtime.onMessage.addListener((req: PanelRequest, sender, sendResponse: (
 // Live signals
 // ---------------------------------------------------------------------------
 
-async function record(kind: DocsSignal["kind"], text: string): Promise<void> {
+/** Saves run one after another, so two quick pastes can't both read the old list and lose one of the two. */
+let saving: Promise<void> = Promise.resolve();
+
+function record(kind: DocsSignal["kind"], text: string): Promise<void> {
   const doc = currentDoc();
-  if (!doc || text.length <= 10) return; // short inserts are classified as typing anyway
+  if (!doc || text.length <= 10) return saving; // short inserts are classified as typing anyway
   const signal: DocsSignal = { kind, t: Date.now(), hash: matchHash(text), length: text.length };
   const key = signalsKey(doc.docId);
-  const stored = ((await chrome.storage.local.get(key))[key] as DocsSignal[] | undefined) ?? [];
-  stored.push(signal);
-  await chrome.storage.local.set({ [key]: stored.slice(-MAX_SIGNALS) });
+  saving = saving
+    .then(async () => {
+      const stored = ((await chrome.storage.local.get(key))[key] as DocsSignal[] | undefined) ?? [];
+      stored.push(signal);
+      await chrome.storage.local.set({ [key]: stored.slice(-MAX_SIGNALS) });
+    })
+    .catch(() => {
+      /* the extension was updated or removed while this page stayed open */
+    });
+  return saving;
 }
 
 const watched = new WeakSet<Document>();
@@ -181,5 +191,12 @@ function attach(): void {
 
 if (currentDoc()) {
   attach();
-  new MutationObserver(attach).observe(document.documentElement, { childList: true, subtree: true });
+  // Docs changes the page all the time. Look for a new typing frame at most four times a second, not on every change.
+  let pending = 0;
+  new MutationObserver(() => {
+    pending ||= window.setTimeout(() => {
+      pending = 0;
+      attach();
+    }, 250);
+  }).observe(document.documentElement, { childList: true, subtree: true });
 }

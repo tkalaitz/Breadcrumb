@@ -14,8 +14,8 @@ if (import.meta.env.MODE === "development" && inExtension) {
   });
 }
 
-// Outside Chrome (npm run dev), the panel runs against a simulated Doc.
-const bridge = inExtension ? chromeBridge : (await import("./fixture")).fixtureBridge();
+// Outside Chrome (npm run dev), the panel runs against a simulated Doc. Release builds leave the simulation out.
+const bridge = import.meta.env.DEV && !inExtension ? (await import("./fixture")).fixtureBridge() : chromeBridge;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

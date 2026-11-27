@@ -55,8 +55,9 @@ export interface HighlightResult {
   /**
    * "other-tab": the Doc shows a different Docs tab. "missing": the passage isn't in the Doc as written now.
    * "reload": the Doc was opened before Breadcrumb was installed or updated, so it can't point at text yet.
+   * "superseded": a newer request, or a click or Escape in the Doc, stopped the search before it finished.
    */
-  reason?: "other-tab" | "missing" | "reload";
+  reason?: "other-tab" | "missing" | "reload" | "superseded";
 }
 
 /** Messages the content script sends to the side panel. */

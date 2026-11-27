@@ -41,6 +41,14 @@ export async function saveImport(docId: string, state: ImportState): Promise<voi
 /** Deletes this browser's copy of a Doc's history now. The writer's comments stay: Google can't send those again. */
 export async function forgetImport(docId: string): Promise<void> {
   forgotten.add(docId);
+  await dropImport(docId);
+}
+
+/**
+ * Deletes this browser's copy of a Doc's history, for example when Google no longer shares the history with this
+ * account. Unlike forgetImport, the history is saved again if access comes back during this visit.
+ */
+export async function dropImport(docId: string): Promise<void> {
   try {
     await del(`import:${docId}`, db());
     await del(`opened:${docId}`, db());

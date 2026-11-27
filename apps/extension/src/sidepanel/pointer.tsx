@@ -75,6 +75,8 @@ export function usePointer(bridge: Bridge, tabId: number, docsTab: string | null
           ...(tone ? { tone } : {}),
           ...(landmarks ? { landmarks } : {}),
         });
+        // A newer request, or the reader in the Doc, stopped this search: the panel already moved on.
+        if (result.reason === "superseded") return;
         settle(result.found, result.found ? undefined : NOTES[result.reason ?? "missing"]);
       } catch {
         settle(false, NOTES.unreachable);
