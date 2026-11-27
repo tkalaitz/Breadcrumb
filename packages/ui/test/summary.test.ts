@@ -83,9 +83,107 @@ describe("paragraph by paragraph", () => {
     const text = "A Title for the Essay\nAn opening paragraph that ends here.\nThe First Part\nBody text, with a full stop.\nMore body text.\nThe Second Part\nThe end.";
     const map = passageMap(typed(text));
     expect(map.kind).toBe("sections");
-    expect(map.passages.map((p) => p.title)).toEqual(["A Title for the Essay", "The First Part", "The Second Part"]);
+    // The title stands apart; text before the first heading is the opening.
+    expect(map.passages.map((p) => [p.title, p.role])).toEqual([
+      ["A Title for the Essay", "title"],
+      ["Opening", undefined],
+      ["The First Part", undefined],
+      ["The Second Part", undefined],
+    ]);
     // Each section runs from its heading to the line before the next heading.
-    expect(text.slice(map.passages[1]!.from, map.passages[1]!.to)).toBe("The First Part\nBody text, with a full stop.\nMore body text.");
+    expect(text.slice(map.passages[2]!.from, map.passages[2]!.to)).toBe("The First Part\nBody text, with a full stop.\nMore body text.");
+  });
+
+  it("gathers a table of contents into one light row, instead of a section per entry", () => {
+    const text = [
+      "Agentic Design Handbook",
+      "1 Glossary of Agentic Design",
+      "2 Structuring Your Workspace",
+      "3 Choosing the Right Model",
+      "4 Reviewing the Output",
+      "Glossary of Agentic Design",
+      "An agent is a program that acts on its own, within limits that a person sets.",
+      "Structuring Your Workspace",
+      "Keep each project in its own folder, with its notes beside it.",
+    ].join("\n");
+    const map = passageMap(typed(text));
+    expect(map.kind).toBe("sections");
+    expect(map.passages.map((p) => [p.title, p.role])).toEqual([
+      ["Agentic Design Handbook", "title"],
+      ["Contents", "contents"],
+      ["Glossary of Agentic Design", undefined],
+      ["Structuring Your Workspace", undefined],
+    ]);
+  });
+
+  it("never takes table cells for headings, and keeps a table as one passage", () => {
+    const text = "An opening paragraph, with a full stop.\nLevel\tMechanism\nMaterial\tPhysical constraint\nThe closing paragraph, with a full stop.";
+    const map = passageMap(typed(text));
+    expect(map.kind).toBe("paragraphs");
+    expect(map.passages.map((p) => [p.title, p.role ?? null, p.number])).toEqual([
+      ["An opening paragraph, with a full stop.", null, 1],
+      ["Table", "table", null],
+      ["The closing paragraph, with a full stop.", null, 4],
+    ]);
+  });
+
+  it("marks a heading with no text under it as light", () => {
+    const text = "Part One\nThe First Chapter\nBody text, with a full stop.\nThe Second Chapter\nMore body text.";
+    const map = passageMap(typed(text));
+    expect(map.passages.map((p) => [p.title, p.role])).toEqual([
+      ["Part One", "title"],
+      ["The First Chapter", undefined],
+      ["The Second Chapter", undefined],
+    ]);
+    const parts = passageMap(typed("Essay Title\nAn opening paragraph, with a full stop.\nPart One\nThe First Chapter\nBody text.\nThe Second Chapter\nMore text."));
+    expect(parts.passages.find((p) => p.title === "Part One")?.role).toBe("heading");
+  });
+
+  it("takes titles and headings from the Doc's paragraph styles when it has them", () => {
+    const lines = [
+      "On Bridges", // Title
+      "A study of three crossings", // Subtitle
+      "Jane Writer",
+      "Professor Smith",
+      "Introduction", // Heading 1
+      "Bridges join places, and the choice of where to put one is never neutral.",
+      "The Old Crossing", // Heading 2
+      "Short line without punctuation",
+      "It stood for two hundred years before the river moved.",
+    ];
+    const text = lines.join("\n");
+    const end = (line: string) => text.indexOf(line) + line.length;
+    const outline = [
+      { at: end("On Bridges"), kind: "title" as const },
+      { at: end("A study of three crossings"), kind: "subtitle" as const },
+      { at: end("Introduction"), kind: "heading" as const },
+      { at: end("The Old Crossing"), kind: "heading" as const },
+      { at: 3, kind: "heading" as const }, // not the end of a line: ignored
+    ];
+    const map = passageMap(typed(text), outline);
+    expect(map.kind).toBe("sections");
+    // The subtitle joins the title, the name lines are the opening, and an unstyled short line is not a heading.
+    expect(map.passages.map((p) => [p.title, p.role ?? null])).toEqual([
+      ["On Bridges", "title"],
+      ["Opening", null],
+      ["Introduction", null],
+      ["The Old Crossing", null],
+    ]);
+    expect(text.slice(map.passages[0]!.from, map.passages[0]!.to)).toBe("On Bridges\nA study of three crossings");
+  });
+
+  it("finds a table of contents by the headings its entries name", () => {
+    const lines = ["Handbook", "Contents", "Glossary .... 2", "Workspace .... 5", "Glossary", "Words, defined.", "Workspace", "Folders, kept tidy."];
+    const text = lines.join("\n");
+    const at = (i: number) => lines.slice(0, i + 1).join("\n").length;
+    const outline = [0, 1, 4, 6].map((i) => ({ at: at(i), kind: i === 0 ? ("title" as const) : ("heading" as const) }));
+    const map = passageMap(typed(text), outline);
+    expect(map.passages.map((p) => [p.title, p.role ?? null])).toEqual([
+      ["Handbook", "title"],
+      ["Contents", "contents"],
+      ["Glossary", null],
+      ["Workspace", null],
+    ]);
   });
 
   it("keeps plain paragraphs when there is at most one heading", () => {

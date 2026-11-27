@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ACTIVE_GAP_MS, countWords, type Analysis } from "@breadcrumb/analytics";
-import { formatDuration, formatNumber } from "./format";
+import { formatDuration, formatNumber, plural } from "./format";
 
 const W = 320;
 const H = 120;
@@ -8,6 +8,14 @@ const H = 120;
 const TOP = 18;
 /** A single edit this many words or more is a jump worth labelling. */
 const JUMP_WORDS = 40;
+/** Dates under the line closer together than this share of its width would overlap: the later one is left out. */
+const DATE_GAP = 0.15;
+/** The same with the year in each date, when the writing crossed into a new year. */
+const DATE_GAP_YEAR = 0.24;
+/** Past this share of the width, a date ends at its line instead of starting there, so it stays inside the chart. */
+const DATE_END = 0.8;
+
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 
 interface Point {
   /** Active writing time so far, ms. */
@@ -28,12 +36,12 @@ export function DraftGrowth({ analysis, reviewer, extra }: { analysis: Analysis;
 
   // Replay lengths (not text): cheap even for long histories.
   const points: Point[] = [{ x: 0, y: 0 }];
-  const sessionStarts: { x: number; index: number }[] = [];
+  const sessionStarts: { x: number; index: number; t: number }[] = [];
   const atSeq = new Map<number, Point>();
   let x = 0;
   let y = 0;
   for (const v of views) {
-    sessionStarts.push({ x, index: v.index });
+    sessionStarts.push({ x, index: v.index, t: v.start });
     if (!v.events.length) {
       // A private session: only its totals are known, so it's a step.
       y = Math.max(0, y + v.added - v.deleted);
@@ -74,10 +82,28 @@ export function DraftGrowth({ analysis, reviewer, extra }: { analysis: Analysis;
   const mark = biggest && atSeq.get(biggest.seq);
   const markLabel = biggest ? `+${formatNumber(biggest.words)} words ${biggest.src === "paste-external" && !reviewer ? "pasted" : "at once"}` : "";
 
+  // The axis is writing time, not the calendar, so each date sits where that day's first session starts.
+  const first = views[0]?.start ?? 0;
+  const lastStart = views[views.length - 1]?.start ?? 0;
+  const years = new Date(first).getFullYear() !== new Date(lastStart).getFullYear();
+  const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", ...(years ? { year: "numeric" as const } : {}) });
+  const gap = years ? DATE_GAP_YEAR : DATE_GAP;
+  const dates: { at: number; end: boolean; label: string; t: number }[] = [];
+  for (const s of sessionStarts) {
+    const prev = dates[dates.length - 1];
+    if (prev && sameDay(prev.t, s.t)) continue;
+    const at = s.x / maxX;
+    const end = at > DATE_END;
+    // A date that ends at its line needs room for itself and for the date before it.
+    if (prev && at - prev.at < (end && !prev.end ? 2 * gap : gap)) continue;
+    dates.push({ at, end, label: dateFormat.format(s.t), t: s.t });
+  }
+
   const words = (chars: number) => Math.round(chars * wordsPerChar);
   const finalWords = words(finalChars);
   const label =
-    `The draft grew to ${formatNumber(finalWords)} words over ${formatDuration(x)} of active writing, in ${views.length} sessions.` +
+    `The draft grew to ${formatNumber(finalWords)} words over ${formatDuration(x)} of active writing, in ${plural(views.length, "session")}` +
+    (dates.length > 1 ? `, from ${dateFormat.format(first)} to ${dateFormat.format(lastStart)}.` : ".") +
     (biggest ? ` The biggest jump: ${markLabel.slice(1)}, in session ${biggest.session + 1}.` : "");
 
   return (
@@ -104,20 +130,19 @@ export function DraftGrowth({ analysis, reviewer, extra }: { analysis: Analysis;
           </>
         )}
       </svg>
-      {/* Each session's number under its stretch of the line, where there is room. */}
-      <div className="growth-sessions" aria-hidden="true">
-        {sessionStarts.map((s, i) => {
-          const next = sessionStarts[i + 1]?.x ?? maxX;
-          return (next - s.x) / maxX >= 0.06 ? (
-            <span key={s.index} style={{ left: `${(((s.x + next) / 2) / maxX) * 100}%` }}>
-              {s.index + 1}
-            </span>
-          ) : null;
-        })}
+      {/* The day each stretch of writing started, at its first session. Labels that would overlap are left out. */}
+      <div className="growth-dates" aria-hidden="true">
+        {dates.map((d) => (
+          <span key={d.t} className={d.end ? "is-end" : undefined} style={{ left: `${d.at * 100}%` }}>
+            {d.label}
+          </span>
+        ))}
       </div>
       <figcaption className="growth-key">
         <span>Words in the draft, up to {formatNumber(words(maxY))}</span>
-        <span>Sessions 1–{views.length}, {formatDuration(x)} of active writing</span>
+        <span>
+          {plural(views.length, "session")}, {formatDuration(x)} of active writing
+        </span>
         {extra && <span>{extra}</span>}
       </figcaption>
     </figure>

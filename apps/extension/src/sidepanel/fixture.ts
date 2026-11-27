@@ -1,4 +1,4 @@
-import { matchHash, MAIN_TAB, type ChangelogEntry, type DocsCommand, type DocsSignal } from "@breadcrumb/gdocs";
+import { applyChangelog, createImportState, matchHash, MAIN_TAB, type ChangelogEntry, type DocsCommand, type DocsSignal } from "@breadcrumb/gdocs";
 import type { EditEvent } from "@breadcrumb/protocol";
 import { SAMPLE_SCRIPTS } from "@breadcrumb/samples";
 import type { Bridge } from "./bridge";
@@ -61,12 +61,59 @@ export function buildFixture(): { title: string; changelog: ChangelogEntry[]; si
     changelog.push([{ ty: "ds", si: at + 1, ei: at + pasted.length }, t, WRITER, changelog.length + 1, "s", 0]);
     changelog.push([{ ty: "is", ibi: at + 1, s: "My own account of the shoal, rewritten. " }, t + 60_000, WRITER, changelog.length + 1, "s", 0]);
   }
+  // ?long: two days on, the writer gives the Doc a title and adds five sections, each heading typed and each body
+  // brought in as one block. The styles arrive the way Docs records them: a heading's new paragraph is set back to
+  // normal text. The map then shows sections, and the questions sum up the blocks in one question.
+  if (new URLSearchParams(location.search).has("long")) {
+    let len = applyChangelog(createImportState(), changelog).tabs[MAIN_TAB]!.text.length;
+    let t = items[items.length - 1]!.t + 3 * 86_400_000;
+    const push = (cmd: DocsCommand, gap = 20_000) => changelog.push([cmd, (t += gap), WRITER, changelog.length + 1, "s", 0]);
+    const style = (si: number, ei: number, ps_hd: number): DocsCommand => ({ ty: "as", st: "paragraph", si, ei, sm: { ps_hd } });
+    const title = "Maps and Memory\n";
+    push({ ty: "is", ibi: 1, s: title });
+    push(style(1, title.length - 1, 100));
+    len += title.length;
+    push({ ty: "is", ibi: len + 1, s: "\n" }); // Docs' text always ends with a newline
+    len += 1;
+    for (const [heading, body] of LONG_SECTIONS) {
+      push({ ty: "is", ibi: len, s: `\n${heading}` }, 120_000);
+      push(style(len + 1, len + heading.length + 1, 2));
+      len += heading.length + 1;
+      push({ ty: "is", ibi: len, s: `\n${body}` });
+      push(style(len + 1, len + body.length + 1, 0));
+      len += body.length + 1;
+    }
+  }
   // While "the extension was open", it saw the external pastes happen.
   const signals: DocsSignal[] = essay
     .filter((e) => e.src === "paste-external")
     .map((e) => ({ kind: "paste", t: e.t - 800, hash: matchHash(e.ins), length: e.ins.length }));
   return { title: "My Essay", changelog, signals };
 }
+
+/** For ?long: five headed sections, each body long enough (40 words or more) to count as a large block. */
+const LONG_SECTIONS: [string, string][] = [
+  [
+    "Sources",
+    "The archive holds four charts of the harbour, drawn between 1790 and 1880. Each was made for a different reader: a navy captain, a customs officer, a railway company and a town council. Read side by side, they show less about the harbour than about what each reader needed to see in it.",
+  ],
+  [
+    "The Shoal",
+    "Only the earliest chart marks the shoal at the mouth of the river. The later surveyors either did not find it or did not trust the first one. A pilot's logbook from 1802 mentions a grounding at the same place, which suggests that the shoal was real and that it moved with the river over the next decades.",
+  ],
+  [
+    "Names",
+    "Street names change faster than coastlines. On the 1850 chart the quay is called King's Wharf; by 1880 it is Station Quay, and the old name survives only on a warehouse wall. The maps record a town that renamed itself as its trade moved from ships to trains, and they record it without comment.",
+  ],
+  [
+    "Silences",
+    "What the charts leave out is as telling as what they show. None of them marks the fishing village on the north shore, although parish records place two hundred people there in 1820. The surveyors drew what their employers paid for, and the village was of no use to a navy, a customs house or a railway.",
+  ],
+  [
+    "Conclusion",
+    "A historical map is a primary source in two senses. It is evidence of a place, and it is evidence of the people who wanted that place drawn in a certain way. Reading the four charts together lets us separate the two, and see the harbour and its readers at the same time, which no single chart can do.",
+  ],
+];
 
 /** Serves the simulated Doc through the same interface the real extension uses, with a little latency. */
 export function fixtureBridge(): Bridge {
@@ -75,8 +122,10 @@ export function fixtureBridge(): Bridge {
   const as = new URLSearchParams(location.search).get("as");
   const signedInUser = as === "reviewer" || as === "no-access" ? REVIEWER : WRITER;
   const access = as === "no-access" ? "no-history" : "history";
-  // Each mode is a different "browser", so each gets its own document ID (and its own cache).
-  const docId = `fixture-doc-${as ?? "writer"}`;
+  // Each mode is a different "browser", and each variant a different Doc, so each gets its own document ID (and cache).
+  const params = new URLSearchParams(location.search);
+  const variant = ["rewritten", "long"].filter((v) => params.has(v));
+  const docId = ["fixture-doc", as ?? "writer", ...variant].join("-");
   const wait = () => new Promise((r) => setTimeout(r, 120));
   return {
     activeTab: async () => ({ tabId: 1, docId }),

@@ -1,5 +1,5 @@
 import { createStore, del, get, keys, set, type UseStore } from "idb-keyval";
-import type { ImportState, Perspective } from "@breadcrumb/gdocs";
+import { IMPORT_VERSION, type ImportState, type Perspective } from "@breadcrumb/gdocs";
 import type { Annotation } from "@breadcrumb/protocol";
 
 let store: UseStore | null = null;
@@ -19,7 +19,9 @@ const forgotten = new Set<string>();
 export async function loadImport(docId: string): Promise<ImportState | undefined> {
   try {
     const state = await get<ImportState>(`import:${docId}`, db());
-    if (state) await set(`opened:${docId}`, Date.now(), db());
+    // A history saved by an older Breadcrumb lacks what this one records (paragraph styles, say): read it again.
+    if (state?.version !== IMPORT_VERSION) return undefined;
+    await set(`opened:${docId}`, Date.now(), db());
     return state;
   } catch {
     return undefined;

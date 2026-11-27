@@ -46,6 +46,8 @@ export interface HighlightRequest {
   at: LineHeight;
   /** "caution" draws it in orange (a question), "paste" in yellow (a paste or block); otherwise mint. */
   tone?: "caution" | "paste";
+  /** Snippets of the tab's text with their offsets, so the page can tell where it is and scroll straight there. */
+  landmarks?: readonly { key: string; at: number }[];
 }
 
 export interface HighlightResult {

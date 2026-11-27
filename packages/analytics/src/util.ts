@@ -11,5 +11,9 @@ export function paragraphNumber(text: string, offset: number): number {
 
 export function excerpt(text: string, max = 80): string {
   const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max - 1);
+  // End on a whole word, unless that would lose more than a third of the excerpt (one very long word, say).
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.66 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/, "")}…`;
 }

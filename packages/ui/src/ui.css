@@ -305,6 +305,26 @@ h3 {
 .prompt p {
   margin: 0;
 }
+/* The passages behind a question about many blocks: one row each, with where it is and how it starts. */
+.prompt-passages {
+  justify-self: stretch;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prompt-passage-where {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.prompt-passage-quote {
+  display: block;
+  color: var(--text-2);
+  font-family: var(--font-prose);
+  font-size: 13px;
+}
 
 /* Items that point at their passage in the Doc. Selected, they take the same tint as the passage: mint, or orange for a question. */
 .locate {
@@ -403,6 +423,24 @@ h3 {
   text-decoration: line-through;
   text-decoration-color: var(--border-field);
 }
+/* The size of a paste, under its time: the first thing a reader looks for. */
+.ledger-words {
+  margin: 2px 0 1px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.ledger-words-n {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+/* Revised text, as it arrived: no longer in the Doc as such, so it reads as history, without the strike-through. */
+.ledger .excerpt.is-before {
+  color: var(--text-2);
+}
 /* When it was removed, and what stands in its place now (the clickable line). */
 .ledger-history {
   margin-top: 4px;
@@ -477,6 +515,10 @@ h3 {
   align-items: center;
   gap: 8px;
 }
+/* Paragraph view with a word label (Title, Contents, Table): room for the word, the same for every row. */
+.doc-map-rows.has-words .doc-map-row .locate-text {
+  grid-template-columns: 58px minmax(0, 1fr);
+}
 .doc-map-rows.is-sections .doc-map-row .locate-text {
   grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
 }
@@ -495,6 +537,14 @@ h3 {
 }
 .doc-map-bar > span {
   min-width: 2px;
+}
+/* Structure, not writing (the title, a table of contents, an empty heading): a thin bar and a grey label. */
+.doc-map-rows .is-minor .doc-map-bar {
+  height: 4px;
+}
+.doc-map-rows .is-minor .doc-map-label {
+  color: var(--text-3);
+  font-style: italic;
 }
 .doc-map-key {
   margin: 8px 0 0;
@@ -743,17 +793,27 @@ button.annotation-chip:hover {
   fill: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.growth-sessions {
+/* Dates sit at their session's line: left-aligned to it, or right-aligned near the end so they stay inside. */
+.growth-dates {
   position: relative;
   height: 18px;
   margin-top: 4px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-2);
+  white-space: nowrap;
 }
-.growth-sessions span {
+.growth-dates span {
   position: absolute;
   top: 0;
-  transform: translateX(-50%);
+  padding-left: 3px;
+  border-left: 1px solid var(--rule);
+}
+.growth-dates span.is-end {
+  transform: translateX(-100%);
+  padding: 0 3px 0 0;
+  border-left: 0;
+  border-right: 1px solid var(--rule);
 }
 .growth-key {
   display: flex;

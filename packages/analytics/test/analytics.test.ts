@@ -145,6 +145,10 @@ describe("imported histories (blocks)", () => {
     expect(prompts).toHaveLength(1);
     expect(prompts[0]!.rule).toBe("large-blocks-summary");
     expect(prompts[0]!.message).toMatch(/^100% of this text arrived in large blocks: 6 passages/);
+    // Each passage is listed, top to bottom, so the question can point at every one of them.
+    const passages = prompts[0]!.passages!;
+    expect(passages).toHaveLength(6);
+    expect(passages.every((p, i) => p.words === 60 && (i === 0 || p.from > passages[i - 1]!.from))).toBe(true);
   });
 
   it("doesn't list short blocks in the ledger", () => {

@@ -10,6 +10,7 @@ import {
   MAIN_TAB,
   matchHash,
   orderedTabs,
+  outlineOf,
   parseRevisionsResponse,
   type ChangelogEntry,
   type DocsCommand,
@@ -20,6 +21,7 @@ const is = (ibi: number, s: string): DocsCommand => ({ ty: "is", ibi, s });
 const ds = (si: number, ei: number): DocsCommand => ({ ty: "ds", si, ei });
 const nm = (tab: string, c: DocsCommand): DocsCommand => ({ ty: "nm", nmr: ["ksm", tab], nmc: c });
 const mlti = (...mts: DocsCommand[]): DocsCommand => ({ ty: "mlti", mts });
+const style = (si: number, ei: number, ps_hd: number): DocsCommand => ({ ty: "as", st: "paragraph", si, ei, sm: { ps_hd } });
 const entries = (...cmds: DocsCommand[]): ChangelogEntry[] => cmds.map((c, i) => [c, T0 + i * 400, "user-1", i + 1, "session", i]);
 
 describe("parseRevisionsResponse", () => {
@@ -186,6 +188,56 @@ describe("properties", () => {
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe("paragraph styles", () => {
+  const titled = (text: string) => outlineOf(applyChangelog(createImportState(), entries(is(1, text))).tabs[MAIN_TAB]!);
+  const lineOf = (text: string, at: number) => text.slice(text.lastIndexOf("\n", at - 1) + 1, at);
+
+  it("records titles and headings, and follows them as text moves", () => {
+    const text = "My Essay\nOpening\nSome words here.\n";
+    const state = applyChangelog(
+      createImportState(),
+      entries(
+        is(1, text),
+        style(1, 8, 100), // Title
+        style(10, 16, 1), // Heading 1
+        is(1, "Draft: "), // text before both moves them
+        ds(17, 23), // the words "Opening" go, but the heading's paragraph stays
+      ),
+    );
+    const tab = state.tabs[MAIN_TAB]!;
+    expect(tab.text).toBe("Draft: My Essay\n\nSome words here.\n");
+    expect(outlineOf(tab).map((o) => [o.kind, lineOf(tab.text, o.at)])).toEqual([
+      ["title", "Draft: My Essay"],
+      ["heading", ""],
+    ]);
+    expect(titled("No styles at all.\n")).toEqual([]);
+  });
+
+  it("drops a style when its paragraph is merged away, and clears it when set back to normal text", () => {
+    const text = "Heading\nBody text.\n";
+    const state = applyChangelog(createImportState(), entries(is(1, text), style(1, 7, 2), style(9, 18, 1), style(9, 18, 0), ds(8, 8)));
+    const tab = state.tabs[MAIN_TAB]!;
+    expect(tab.text).toBe("HeadingBody text.\n");
+    expect(outlineOf(tab)).toEqual([]);
+  });
+
+  it("keeps the style on both halves of a split heading", () => {
+    const state = applyChangelog(createImportState(), entries(is(1, "Part One\n"), style(1, 8, 1), is(5, "\n")));
+    const tab = state.tabs[MAIN_TAB]!;
+    expect(outlineOf(tab).map((o) => lineOf(tab.text, o.at))).toEqual(["Part", " One"]);
+  });
+
+  it("styles each paragraph in a range, and only in its own tab", () => {
+    const state = applyChangelog(createImportState(), entries(is(1, "A\nB\nC\n"), nm("t.2", is(1, "Other\n")), style(1, 3, 3), nm("t.2", style(1, 5, 101))));
+    const main = state.tabs[MAIN_TAB]!;
+    expect(outlineOf(main).map((o) => [o.level, lineOf(main.text, o.at)])).toEqual([
+      [3, "A"],
+      [3, "B"],
+    ]);
+    expect(outlineOf(state.tabs["t.2"]!).map((o) => o.kind)).toEqual(["subtitle"]);
   });
 });
 

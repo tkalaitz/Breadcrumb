@@ -38,7 +38,18 @@ interface Rect {
 }
 
 type PageRequest =
-  | { type: "highlight"; id: number; quote: string; from: number; to: number; total: number; docsTab: string | null; at: LineHeight; tone?: "caution" | "paste" }
+  | {
+      type: "highlight";
+      id: number;
+      quote: string;
+      from: number;
+      to: number;
+      total: number;
+      docsTab: string | null;
+      at: LineHeight;
+      tone?: "caution" | "paste";
+      landmarks?: { key: string; at: number }[];
+    }
   | { type: "line"; at: LineHeight }
   | { type: "clear" };
 
@@ -152,36 +163,44 @@ function indexLines(lines: Line[]): Index {
   return { norm, at };
 }
 
-const KEY = 48;
+/** Snippet lengths to try, long first. A table or list that Docs draws in a different order still has a line that matches. */
+const KEYS = [48, 24];
 
 /**
- * Where the passage is painted, as one rectangle per line. Matches a short key from the passage's start (or, if the
- * text there has changed, its middle or end), then extends the match as far as the painted text agrees.
+ * Where the passage is painted, as one rectangle per line. Looks for snippets from several places in the passage
+ * (long ones first), then extends the match as far as the painted text agrees.
  */
 function locate(quote: string): Rect[] | null {
   const want = normalize(quote);
   if (want.length < 4) return null;
   const lines = paintedLines();
   const { norm, at } = indexLines(lines);
-  const starts = [0, Math.max(0, Math.floor(want.length / 2) - KEY / 2), Math.max(0, want.length - KEY)];
-  for (const s of starts) {
-    const key = want.slice(s, s + KEY);
-    const hit = norm.indexOf(key);
-    if (hit < 0) continue;
-    // Extend backwards and forwards while the painted text still matches the passage.
-    let a = hit;
-    let wi = s;
-    while (a > 0 && wi > 0 && norm[a - 1] === want[wi - 1]) {
-      a--;
-      wi--;
+  for (const size of KEYS) {
+    const len = Math.min(size, want.length);
+    const last = want.length - len;
+    const step = Math.max(len, Math.ceil(last / 6));
+    for (let s = 0; ; s = Math.min(last, s + step)) {
+      const key = want.slice(s, s + len);
+      const hit = norm.indexOf(key);
+      if (hit >= 0) {
+        // Extend backwards and forwards while the painted text still matches the passage.
+        let a = hit;
+        let wi = s;
+        while (a > 0 && wi > 0 && norm[a - 1] === want[wi - 1]) {
+          a--;
+          wi--;
+        }
+        let b = hit + key.length;
+        let wj = s + key.length;
+        while (b < norm.length && wj < want.length && norm[b] === want[wj]) {
+          b++;
+          wj++;
+        }
+        return rectsFor(lines, at[a]!, at[b - 1]!);
+      }
+      if (s >= last) break;
     }
-    let b = hit + key.length;
-    let wj = s + key.length;
-    while (b < norm.length && wj < want.length && norm[b] === want[wj]) {
-      b++;
-      wj++;
-    }
-    return rectsFor(lines, at[a]!, at[b - 1]!);
+    if (len === want.length) break;
   }
   return null;
 }
@@ -207,8 +226,31 @@ function rectsFor(lines: Line[], [l0, c0]: [number, number], [l1, c1]: [number, 
 const scroller = () => document.querySelector<HTMLElement>(".kix-appview-editor");
 const nextPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 120))));
 
-/** Docs paints only what is near the screen. Look where the passage should be, then nearby, a screen at a time. */
-async function find(quote: string, ratio: number): Promise<Rect[] | null> {
+type Landmarks = readonly { key: string; at: number }[];
+
+/** Where the screen is in the text: the painted landmark nearest the middle of the window, at its height in the Doc. */
+function whereAmI(el: HTMLElement, marks: Landmarks): { at: number; docY: number } | null {
+  if (!marks.length) return null;
+  const lines = paintedLines();
+  const { norm, at } = indexLines(lines);
+  const top = el.getBoundingClientRect().top;
+  let best: { at: number; docY: number; d: number } | null = null;
+  for (const m of marks) {
+    const i = norm.indexOf(m.key);
+    if (i < 0) continue;
+    const y = lines[at[i]![0]]!.base;
+    const d = Math.abs(y - innerHeight / 2);
+    if (!best || d < best.d) best = { at: m.at, docY: el.scrollTop + (y - top), d };
+  }
+  return best && { at: best.at, docY: best.docY };
+}
+
+/**
+ * Docs paints only what is near the screen, so the page has to scroll to the passage before it can see it. With
+ * landmarks, it reads where it is, works out how far the passage is, and jumps there, a few times at most. Without
+ * them (or when none is painted), it falls back to the passage's share of the text and looks around that point.
+ */
+async function find(quote: string, from: number, total: number, marks: Landmarks): Promise<Rect[] | null> {
   // Almost no letters (a paste whose words are all gone, say): nothing to look for, so don't scroll the Doc around.
   if (normalize(quote).length < 4) return null;
   const found = locate(quote);
@@ -217,18 +259,32 @@ async function find(quote: string, ratio: number): Promise<Rect[] | null> {
   if (!el) return null;
   const start = el.scrollTop;
   const max = el.scrollHeight - el.clientHeight;
-  const estimate = Math.max(0, Math.min(max, ratio * max));
+  const clamp = (y: number) => Math.max(0, Math.min(max, y));
+  // Page height for each character: first from the whole Doc, then from two landmarks that were seen.
+  let perChar = el.scrollHeight / Math.max(1, total);
+  let seen: { at: number; docY: number } | null = null;
+  let guided = false;
+  let target = clamp((from / Math.max(1, total)) * el.scrollHeight - el.clientHeight * 0.3);
   const step = el.clientHeight * 0.8;
-  for (let i = 0; i <= 14; i++) {
-    const offset = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step;
-    const top = estimate + offset;
-    if (top < -step || top > max + step) continue;
-    el.scrollTop = Math.max(0, Math.min(max, top));
+  for (let i = 0; i < 10; i++) {
+    const here = whereAmI(el, marks);
+    if (here) {
+      guided = true;
+      if (seen && Math.abs(here.at - seen.at) > 200) perChar = Math.max(0.005, Math.abs((here.docY - seen.docY) / (here.at - seen.at)));
+      seen = here;
+      target = clamp(here.docY + (from - here.at) * perChar - el.clientHeight * 0.3);
+    } else if (i > 0) {
+      // Nothing to steer by: look a little either side of the last guess.
+      target = clamp(target + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step);
+    }
+    if (i > 0 && Math.abs(target - el.scrollTop) < 2) break; // already there, and the text isn't drawn as quoted
+    el.scrollTop = target;
     await nextPaint();
     const rects = locate(quote);
     if (rects) return rects;
   }
-  el.scrollTop = start;
+  // Steered by landmarks, the Doc is now at the passage even if its text couldn't be matched exactly: stay there.
+  if (!guided) el.scrollTop = start;
   return null;
 }
 
@@ -391,7 +447,7 @@ async function handle(req: PageRequest): Promise<void> {
   }
   clear(false);
   if (!showsTab(req.docsTab)) return post({ __bc: "result", id: req.id, found: false, reason: "other-tab" });
-  const rects = await find(req.quote, req.total ? req.from / req.total : 0);
+  const rects = await find(req.quote, req.from, req.total, req.landmarks ?? []);
   if (!rects) return post({ __bc: "result", id: req.id, found: false, reason: "missing" });
   await bringIntoView(req.quote, rects);
   active = open(req.quote, req.at, req.tone ?? "data");

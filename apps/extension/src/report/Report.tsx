@@ -15,6 +15,7 @@ import {
   Logo,
   passageLine,
   passageMap,
+  type OutlineEntry,
   OUTCOME_INFO,
   OUTCOME_ORDER,
   outcomeOf,
@@ -29,6 +30,8 @@ import {
   type SourceKey,
 } from "@breadcrumb/ui";
 
+const listFormat = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+
 export interface ReportData {
   title: string;
   /** The Docs tab's title, when the Doc has more than one. */
@@ -37,6 +40,8 @@ export interface ReportData {
   /** Revisions read from Google Docs. */
   revisions: number;
   analysis: Analysis;
+  /** The Doc's titles and headings, from its paragraph styles. */
+  outline: readonly OutlineEntry[];
   /** Accounts that edited this tab, largest share first, when more than one did. */
   contributors: { label: string; share: number }[];
   /** Pastes Breadcrumb recorded on this computer (writer's view only). */
@@ -61,7 +66,7 @@ export function Report({ data }: { data: ReportData }) {
   const reviewer = perspective === "reviewer";
   const { pacing, rhythm, composition, ledger, prompts, text } = a;
   const summary = describeProcess(a);
-  const map = passageMap(a);
+  const map = passageMap(a, data.outline);
   const sections = map.kind === "sections";
   const total = composition.total;
 
@@ -134,6 +139,12 @@ export function Report({ data }: { data: ReportData }) {
                   {p.anchor.type === "text" ? `Paragraph ${paragraphNumber(text, p.anchor.from)}` : "The whole Doc"}
                 </span>
                 {p.message}
+                {p.passages && (
+                  <span className="report-passages">
+                    {" "}
+                    The passages: {listFormat.format(p.passages.map((x) => `paragraph ${paragraphNumber(text, x.from)} (${plural(x.words, "word")})`))}.
+                  </span>
+                )}
               </li>
             ))}
           </ol>

@@ -75,11 +75,11 @@ The parts of the panel, from top to bottom:
 | Part | What it shows |
 | --- | --- |
 | Summary | A few sentences on when the Doc was written, how much at a time, and where the text came from. |
-| Word count over time | A line chart of the number of words in the draft. Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions. |
+| Word count over time | A line chart of the number of words in the draft. Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions. A date under the chart marks the first session of that day. |
 | Who wrote this | Each account's share of the added text. Appears only when more than one account edited the Doc. |
-| Questions | Places where the edit history shows what happened, but not why, such as a long paste. Only the writer can answer them. |
-| Text sources | The share of the text that the writer typed, pasted, or added in one block. **Text sources by paragraph** shows the same mix for each paragraph, from the top of the Doc. |
-| Pasted text | Text that arrived in one edit, in two groups: **Pasted and unedited**, and **Pasted and revised or deleted**. For a deleted passage, it shows when the writer deleted it and what the writer wrote in its place. |
+| Questions | Places where the edit history shows what happened, but not why, such as a long paste. Only the writer can answer them. A question about many passages lists them when you click **Show the passages**. |
+| Text sources | The share of the text that the writer typed, pasted, or added in one block. **Text sources by section** shows the same mix for each section, from the top of the Doc. A Doc with fewer than two headings shows it for each paragraph. The title, a table of contents, and a heading with no text under it show as thin bars. Breadcrumb finds titles and headings from the paragraph styles in Google Docs, such as **Title** and **Heading 1**. |
+| Pasted text | Text that arrived in one edit, with its size in words, in two groups: **Pasted and unedited**, and **Pasted and revised or deleted**. In the second group, each row tells what is in the Doc now: the revised text, what the writer wrote in place of deleted text, or nothing. |
 | Sessions | The characters added and deleted on each day, and the list of writing sessions. A new session starts after a break of 10 minutes or more. |
 
 | Color | Meaning |
@@ -88,7 +88,7 @@ The parts of the panel, from top to bottom:
 | Yellow | Text that arrived in one edit. Solid yellow is text that Breadcrumb saw pasted. Pale yellow is a block of unknown origin. |
 | Orange | A question to ask. |
 
-Click a question, a bar in **Text sources by paragraph**, or a row in **Pasted text** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. To save the whole analysis as a PDF, click **Export report**.
+Click a question, a passage under a question, a bar in **Text sources by section**, or a row in **Pasted text** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. To save the whole analysis as a PDF, click **Export report**.
 
 ### What Breadcrumb can't tell
 
@@ -117,6 +117,8 @@ Breadcrumb doesn't update itself. Each new version is a new release on GitHub, w
 4. In Chrome, go to `chrome://extensions`.
 5. On the **Breadcrumb for Google Docs** card, click the reload arrow.
 6. Reload the Google Docs tabs that are open.
+
+A new version can read the whole edit history of a Doc again the first time that you open the Doc, so this first read can take a minute.
 
 To remove Breadcrumb, go to `chrome://extensions`, and then click **Remove** on the **Breadcrumb for Google Docs** card. Chrome deletes the data that Breadcrumb stored.
 

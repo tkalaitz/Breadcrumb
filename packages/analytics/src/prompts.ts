@@ -30,6 +30,16 @@ export interface ConversationPrompt {
   rule: PromptRule;
   message: string;
   anchor: CommentAnchor;
+  /** For a question about many passages at once: each passage, top to bottom of the text, so a reader can see them. */
+  passages?: PromptPassage[];
+}
+
+/** One passage behind a question, by the insertion it came from. `from` and `to` are its extent in the final text. */
+export interface PromptPassage {
+  seq: number;
+  from: number;
+  to: number;
+  words: number;
 }
 
 /** Placeholder defaults; see SPEC open question 1. */
@@ -111,6 +121,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
       rule: "large-blocks-summary",
       message: `${share}% of this text arrived in large blocks: ${blocks.length} passages of 40 or more words. Did you draft this text in a different place?`,
       anchor: { type: "general" },
+      passages: blocks.map((b) => ({ seq: b.entry.seq, from: b.from, to: b.to, words: b.words })).sort((a, b) => a.from - b.from),
     });
   } else {
     for (const b of blocks) {

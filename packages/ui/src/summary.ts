@@ -142,6 +142,11 @@ export function describeProcess(analysis: Analysis, fmt: Formatters = defaultFor
 export interface Passage {
   id: string;
   kind: "section" | "paragraph";
+  /**
+   * Front matter and structure that hold little writing of their own, shown with less weight: the Doc's title, its
+   * table of contents, and a heading with no text under it. "table" marks a table that stands as its own passage.
+   */
+  role?: "title" | "contents" | "heading" | "table";
   /** A section's heading, or a paragraph's opening words. */
   title: string;
   /** The paragraph's number, counted the way the questions count it. Null for a section. */
@@ -170,17 +175,86 @@ interface Line {
   number: number;
 }
 
-/** A short line without closing punctuation, followed by more text, reads as a heading. */
-function isHeading(line: Line, isLast: boolean): boolean {
+/** A short line without closing punctuation reads as a heading, a title or an entry in a list of contents. */
+function isShort(line: Line): boolean {
   const t = line.text.trim();
-  return !isLast && t.length <= 100 && countWords(t) <= 12 && !/[.!?;:,"”’)\]]$/.test(t);
+  return t.length <= 100 && countWords(t) <= 12 && !/[.!?;:,"”’)\]]$/.test(t);
+}
+
+/** Docs' tables reach the text as rows with a tab between cells. */
+const isTableRow = (line: Line) => line.text.includes("\t");
+
+/** A run of this many short lines or more is a list, not a series of headings. */
+const LIST_RUN = 4;
+
+/** Letters only, lower-cased: an entry in a list of contents without its number or page. */
+const lettersOf = (s: string) => s.toLowerCase().replace(/[^\p{L}]/gu, "");
+
+/** An entry in a list of contents names a heading further down: the same words, or the start of them. */
+function namesLine(entry: Line, later: readonly Line[]): boolean {
+  const a = lettersOf(entry.text);
+  if (a.length < 4) return false;
+  return later.some((l) => {
+    const b = lettersOf(l.text);
+    return b === a || (Math.min(a.length, b.length) >= 8 && (a.startsWith(b) || b.startsWith(a)));
+  });
+}
+
+/**
+ * The Doc's titles and headings, from its paragraph styles. `at` is the index of the newline that ends the paragraph,
+ * so each entry finds its line exactly.
+ */
+export interface OutlineEntry {
+  at: number;
+  kind: "title" | "subtitle" | "heading";
+}
+
+type LineRole = "body" | "table" | "title" | "contents" | "list" | "heading";
+
+/**
+ * What each line is. Tables are never headings. With the Doc's paragraph styles, its titles and headings are what the
+ * writer styled them as. Without them, a short first line with more text after it is the title, and the short lines
+ * that are left are headings (the last line never is). Either way, a run of short lines before the first full
+ * paragraph is a table of contents when its entries name lines further down. Otherwise a long run is a list.
+ */
+function lineRoles(lines: Line[], styled: ReadonlyMap<number, OutlineEntry["kind"]> | null): LineRole[] {
+  const roles: LineRole[] = lines.map((l) => {
+    if (isTableRow(l)) return "table";
+    const kind = styled?.get(l.to);
+    return kind === "heading" ? "heading" : kind ? "title" : "body";
+  });
+  if (lines.length > 1 && roles[0] === "body" && isShort(lines[0]!)) roles[0] = "title";
+  const firstParagraph = lines.findIndex((l, i) => roles[i] === "body" && !isShort(l));
+  for (let i = 0; i < lines.length; ) {
+    if (roles[i] !== "body" || !isShort(lines[i]!)) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < lines.length && roles[j] === "body" && isShort(lines[j]!)) j++;
+    const frontMatter = firstParagraph < 0 || i < firstParagraph;
+    // Without styles, the short line just before the first paragraph is that paragraph's heading, not part of the run.
+    const end = !styled && frontMatter && j === firstParagraph ? j - 1 : j;
+    const run = lines.slice(i, end);
+    const named = run.filter((l) => namesLine(l, lines.slice(end))).length;
+    if (frontMatter && run.length >= 2 && named * 2 >= run.length) for (let k = i; k < end; k++) roles[k] = "contents";
+    else if (run.length >= LIST_RUN) for (let k = i; k < end; k++) roles[k] = "list";
+    i = j;
+  }
+  if (!styled) {
+    lines.forEach((l, i) => {
+      if (roles[i] === "body" && isShort(l) && i < lines.length - 1) roles[i] = "heading";
+    });
+  }
+  return roles;
 }
 
 /**
  * The text as passages with their story. With two or more headings the passages are sections (a heading and the
- * paragraphs under it); otherwise they are paragraphs.
+ * paragraphs under it); otherwise they are paragraphs. `outline` is the Doc's paragraph styles, when the source of the
+ * text records them (Google Docs does); without it, titles and headings are recognized by their shape.
  */
-export function passageMap(analysis: Analysis): PassageMap {
+export function passageMap(analysis: Analysis, outline?: readonly OutlineEntry[]): PassageMap {
   const { text, spans, prompts, pacing, ledger } = analysis;
   const lines: Line[] = [];
   let offset = 0;
@@ -189,14 +263,43 @@ export function passageMap(analysis: Analysis): PassageMap {
     if (raw.trim()) lines.push({ from: offset, to: offset + raw.length, text: raw, number: ++number });
     offset += raw.length + 1;
   }
-  const headings = lines.filter((l, i) => isHeading(l, i === lines.length - 1));
-  const useSections = headings.length >= 2;
+  // Only styles that still sit at the end of a line count: the outline and the text can be a moment apart.
+  const ends = new Set(lines.map((l) => l.to));
+  const fitting = (outline ?? []).filter((o) => ends.has(o.at));
+  const styled = fitting.length ? new Map(fitting.map((o) => [o.at, o.kind])) : null;
+  const roles = lineRoles(lines, styled);
+  const useSections = roles.filter((r) => r === "heading").length >= 2;
 
-  const ranges: { kind: Passage["kind"]; title: string; number: number | null; from: number; to: number }[] = [];
+  type Range = { kind: Passage["kind"]; role?: Passage["role"]; title: string; number: number | null; from: number; to: number };
+  const ranges: Range[] = [];
+  // The title and the table of contents stand apart, with less weight, in either view.
+  const frontMatter = (line: Line, role: LineRole, last: Range | undefined): boolean => {
+    if (role === "title") {
+      // A subtitle joins the title just above it.
+      if (last?.role === "title") {
+        last.to = line.to;
+        return true;
+      }
+      ranges.push({ kind: useSections ? "section" : "paragraph", role: "title", title: line.text.trim(), number: useSections ? null : line.number, from: line.from, to: line.to });
+      return true;
+    }
+    if (role === "contents") {
+      if (last?.role === "contents") last.to = line.to;
+      // A heading right above the list ("Contents", say) is the list's own title: one row, not two.
+      else if (last && (last.role === "heading" || (last.kind === "section" && !last.role && last.title !== "Opening")) && !text.slice(last.from, last.to).includes("\n")) {
+        Object.assign(last, { role: "contents", title: "Contents", number: null, to: line.to });
+      } else ranges.push({ kind: useSections ? "section" : "paragraph", role: "contents", title: "Contents", number: null, from: line.from, to: line.to });
+      return true;
+    }
+    return false;
+  };
   if (useSections) {
-    let current: (typeof ranges)[number] | null = null;
-    for (const line of lines) {
-      if (headings.includes(line)) {
+    let current: Range | null = null;
+    lines.forEach((line, i) => {
+      const role = roles[i]!;
+      if (frontMatter(line, role, ranges[ranges.length - 1])) {
+        current = null;
+      } else if (role === "heading") {
         current = { kind: "section", title: line.text.trim(), number: null, from: line.from, to: line.to };
         ranges.push(current);
       } else if (current) {
@@ -205,9 +308,24 @@ export function passageMap(analysis: Analysis): PassageMap {
         current = { kind: "section", title: "Opening", number: null, from: line.from, to: line.to };
         ranges.push(current);
       }
-    }
+    });
+    // A heading with nothing under it (a part title above a chapter heading, say) holds no writing of its own.
+    for (const r of ranges) if (!r.role && r.title !== "Opening" && r.to === r.from + text.slice(r.from, r.to).split("\n")[0]!.length) r.role = "heading";
   } else {
-    for (const line of lines) ranges.push({ kind: "paragraph", title: line.text.trim(), number: line.number, from: line.from, to: line.to });
+    lines.forEach((line, i) => {
+      const role = roles[i]!;
+      const last = ranges[ranges.length - 1];
+      if (frontMatter(line, role, last)) return;
+      if (role === "table") {
+        // A table is one passage, not one per row.
+        if (last?.role === "table") last.to = line.to;
+        else ranges.push({ kind: "paragraph", role: "table", title: "Table", number: null, from: line.from, to: line.to });
+        return;
+      }
+      // A heading on its own (one heading is too few for sections) is labelled with its words, not a number.
+      if (role === "heading") ranges.push({ kind: "paragraph", role: "heading", title: line.text.trim(), number: null, from: line.from, to: line.to });
+      else ranges.push({ kind: "paragraph", title: line.text.trim(), number: line.number, from: line.from, to: line.to });
+    });
   }
 
   const startOf = (session: number) => pacing.sessions.find((s) => s.index === session)?.start;
@@ -230,6 +348,7 @@ export function passageMap(analysis: Analysis): PassageMap {
       return {
         id: `p:${i}:${r.from}`,
         kind: r.kind,
+        ...(r.role ? { role: r.role } : {}),
         title: r.title,
         number: r.number,
         from: r.from,
@@ -292,7 +411,10 @@ export function outcomeOf(e: PasteEntry): Outcome {
 /** The groups, in order, with a name and a line that says what each one means. */
 export const OUTCOME_INFO: Record<Outcome, { name: string; hint: string }> = {
   unedited: { name: "Pasted and unedited", hint: "Still as it arrived, or nearly." },
-  changed: { name: "Pasted and revised or deleted", hint: "The writer changed some or all of it." },
+  changed: {
+    name: "Pasted and revised or deleted",
+    hint: "The writer rewrote or deleted this text after it arrived. Each row shows how the text arrived, and tells what is in the Doc now.",
+  },
 };
 export const OUTCOME_ORDER: readonly Outcome[] = ["unedited", "changed"];
 

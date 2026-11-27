@@ -7,6 +7,8 @@ import {
   createImportState,
   ImportError,
   orderedTabs,
+  outlineOf,
+  type Outline,
   perspectiveFor,
   signedInShare,
   type ImportState,
@@ -242,11 +244,16 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
   const reviewer = perspective === "reviewer";
   const reading = sync.phase === "reading";
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  // The outline is read with the analysis, so its positions belong to the same text.
+  const [outline, setOutline] = useState<Outline[]>([]);
   const [annotating, setAnnotating] = useState<AnnotationTarget | null>(null);
   const pointer = usePointer(bridge, view.tabId, tab?.id ?? null);
   useEffect(() => {
     if (reading || !tab) return;
-    const id = setTimeout(() => setAnalysis(tab.events.length ? analyze(viewsFromEvents(tab.events), { annotations }) : null), 0);
+    const id = setTimeout(() => {
+      setAnalysis(tab.events.length ? analyze(viewsFromEvents(tab.events), { annotations }) : null);
+      setOutline(outlineOf(tab));
+    }, 0);
     return () => clearTimeout(id);
   }, [tab, version, annotations, reading]);
 
@@ -339,6 +346,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
       {reading && !analysis ? null : (
         <ProcessPanel
           analysis={analysis}
+          outline={outline}
           annotations={reviewer ? [] : annotations}
           perspective={perspective}
           about={reviewer ? REVIEWER_ABOUT : writerAbout(state.usedSignals.length)}

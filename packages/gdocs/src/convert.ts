@@ -28,10 +28,39 @@ export interface TabState {
   events: EditEvent[];
   /** Index into ImportState.authors for each event. */
   eventAuthors: number[];
+  /** Paragraphs styled as a title, subtitle or heading, sorted by position. */
+  styles: ParagraphStyle[];
 }
 
+/**
+ * A paragraph with a Docs paragraph style other than normal text. `at` is the index in `text` of the newline that ends
+ * the paragraph. `level` is the value Docs records: 1 to 6 for Heading 1 to 6, 100 for Title, 101 for Subtitle.
+ */
+export interface ParagraphStyle {
+  at: number;
+  level: number;
+}
+
+/** What a paragraph style means for a reader: the Doc's title (or subtitle), or a heading. */
+export interface Outline {
+  at: number;
+  kind: "title" | "subtitle" | "heading";
+  level: number;
+}
+
+export const TITLE_LEVEL = 100;
+export const SUBTITLE_LEVEL = 101;
+
+/** The tab's titles and headings, top to bottom. */
+export function outlineOf(tab: TabState): Outline[] {
+  return tab.styles.map(({ at, level }) => ({ at, level, kind: level === TITLE_LEVEL ? "title" : level === SUBTITLE_LEVEL ? "subtitle" : "heading" }));
+}
+
+/** 2 adds paragraph styles. A cached state of an older version is read again from the start. */
+export const IMPORT_VERSION = 2;
+
 export interface ImportState {
-  version: 1;
+  version: typeof IMPORT_VERSION;
   lastRevision: number;
   /** Google account IDs (opaque) that edited the Doc, in order of first edit. */
   authors: string[];
@@ -53,7 +82,7 @@ export class ImportError extends Error {
 }
 
 export function createImportState(): ImportState {
-  return { version: 1, lastRevision: 0, authors: [], tabs: {}, recentDeletions: [], usedSignals: [] };
+  return { version: IMPORT_VERSION, lastRevision: 0, authors: [], tabs: {}, recentDeletions: [], usedSignals: [] };
 }
 
 const signalKey = (s: DocsSignal) => `${s.t}:${s.hash}`;
@@ -61,7 +90,8 @@ const signalKey = (s: DocsSignal) => `${s.t}:${s.hash}`;
 type Flat =
   | { op: "insert"; tab: string; index: number; text: string }
   | { op: "delete"; tab: string; from: number; to: number }
-  | { op: "tab"; tab: string; title?: string };
+  | { op: "tab"; tab: string; title?: string }
+  | { op: "style"; tab: string; from: number; to: number; level: number };
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const arr = (v: unknown): unknown[] | undefined => (Array.isArray(v) ? v : undefined);
@@ -90,6 +120,14 @@ function flatten(cmd: DocsCommand, tab: string, out: Flat[]): void {
     case "ds":
       if (typeof cmd.si === "number" && typeof cmd.ei === "number") out.push({ op: "delete", tab, from: cmd.si, to: cmd.ei });
       return;
+    case "as": {
+      // A paragraph style: sm.ps_hd is 0 for normal text, 1 to 6 for headings, 100 for Title, 101 for Subtitle.
+      const level = obj(cmd.sm)?.ps_hd;
+      if (cmd.st === "paragraph" && typeof level === "number" && typeof cmd.si === "number" && typeof cmd.ei === "number") {
+        out.push({ op: "style", tab, from: cmd.si, to: cmd.ei, level });
+      }
+      return;
+    }
     // Tab structure. Shapes observed in real Docs (see the spike notes); anything unexpected is ignored (titles are cosmetic).
     case "ac": {
       // d = [newTabId, [1, title], [index]]
@@ -115,7 +153,42 @@ function flatten(cmd: DocsCommand, tab: string, out: Flat[]): void {
 }
 
 function tabFor(state: ImportState, id: string): TabState {
-  return (state.tabs[id] ??= { id, text: "", events: [], eventAuthors: [] });
+  return (state.tabs[id] ??= { id, text: "", events: [], eventAuthors: [], styles: [] });
+}
+
+/** The index of the newline that ends the paragraph holding `pos`. */
+const paragraphEnd = (text: string, pos: number): number => {
+  const end = text.indexOf("\n", pos);
+  return end < 0 ? text.length : end;
+};
+
+/** Keeps paragraph styles on their paragraphs as text is added. A new paragraph split from a styled one keeps its style. */
+function stylesAfterInsert(tab: TabState, pos: number, ins: string): void {
+  if (!tab.styles.length) return;
+  const end = paragraphEnd(tab.text, pos);
+  const level = tab.styles.find((s) => s.at === end)?.level;
+  for (const s of tab.styles) if (s.at >= pos) s.at += ins.length;
+  if (level === undefined) return;
+  for (let k = ins.indexOf("\n"); k >= 0; k = ins.indexOf("\n", k + 1)) tab.styles.push({ at: pos + k, level });
+  tab.styles.sort((a, b) => a.at - b.at);
+}
+
+function stylesAfterDelete(tab: TabState, pos: number, del: number): void {
+  if (!tab.styles.length) return;
+  tab.styles = tab.styles.filter((s) => s.at < pos || s.at >= pos + del);
+  for (const s of tab.styles) if (s.at >= pos + del) s.at -= del;
+}
+
+/** Sets the style of each paragraph that the range [from, to] touches (0-based, inclusive). */
+function setStyle(tab: TabState, from: number, to: number, level: number): void {
+  const ends: number[] = [];
+  for (let end = paragraphEnd(tab.text, from); ; end = paragraphEnd(tab.text, end + 1)) {
+    ends.push(end);
+    if (end >= to || end >= tab.text.length) break;
+  }
+  tab.styles = tab.styles.filter((s) => !ends.includes(s.at));
+  if (level !== 0) for (const at of ends) tab.styles.push({ at, level });
+  tab.styles.sort((a, b) => a.at - b.at);
 }
 
 /**
@@ -139,12 +212,16 @@ export function applyChangelog(state: ImportState, entries: readonly ChangelogEn
     const src = classify(state, inserted, t, signals, used);
 
     let author = state.authors.indexOf(user);
-    if (author < 0 && flat.some((f) => f.op !== "tab")) author = state.authors.push(user) - 1;
+    if (author < 0 && flat.some((f) => f.op === "insert" || f.op === "delete")) author = state.authors.push(user) - 1;
 
     for (const f of flat) {
       const tab = tabFor(state, f.tab);
       if (f.op === "tab") {
         if (f.title !== undefined) tab.title = f.title;
+        continue;
+      }
+      if (f.op === "style") {
+        setStyle(tab, f.from - 1, f.to - 1, f.level);
         continue;
       }
       const last = tab.events[tab.events.length - 1];
@@ -154,6 +231,7 @@ export function applyChangelog(state: ImportState, entries: readonly ChangelogEn
         if (pos < 0 || pos > tab.text.length) throw new ImportError(`Breadcrumb cannot follow the edit history of this Doc. Revision ${revision} adds text outside the document.`, revision);
         const ins = displayText(f.text);
         tab.events.push({ ...base, pos, del: 0, ins, src });
+        stylesAfterInsert(tab, pos, ins);
         tab.text = tab.text.slice(0, pos) + ins + tab.text.slice(pos);
       } else {
         const pos = f.from - 1;
@@ -165,6 +243,7 @@ export function applyChangelog(state: ImportState, entries: readonly ChangelogEn
           if (state.recentDeletions.length > RECENT_DELETIONS) state.recentDeletions.shift();
         }
         tab.events.push({ ...base, pos, del, ins: "", src: "delete" });
+        stylesAfterDelete(tab, pos, del);
         tab.text = tab.text.slice(0, pos) + tab.text.slice(pos + del);
       }
       tab.eventAuthors.push(author);

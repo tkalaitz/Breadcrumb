@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { analyze, viewsFromEvents } from "@breadcrumb/analytics";
-import { contributions, orderedTabs, type Perspective } from "@breadcrumb/gdocs";
+import { contributions, orderedTabs, outlineOf, type Perspective } from "@breadcrumb/gdocs";
 // Geist ships with the extension: the report, like the panel, loads nothing from other servers.
 import "@fontsource-variable/geist";
 import "@breadcrumb/ui/ui.css";
@@ -38,6 +38,7 @@ async function load(): Promise<ReportData | null> {
     perspective,
     revisions: state.lastRevision,
     analysis: analyze(viewsFromEvents(tab.events), { annotations: await loadAnnotations(docId, tab.id) }),
+    outline: outlineOf(tab),
     contributors: parts.map((p) => ({
       // The same names as the panel: you are "You"; for a reviewer, the main author is "The writer".
       label: p.author === user ? "You" : perspective === "reviewer" && p.author === parts[0]!.author ? "The writer" : `Account ${state.authors.indexOf(p.author) + 1}`,
