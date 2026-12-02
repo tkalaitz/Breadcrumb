@@ -919,10 +919,52 @@ button.annotation-chip:hover {
   padding: 0;
   font-size: 18px;
 }
+.replay-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
 .replay-slider {
   flex: 1;
   min-width: 0;
+  margin: 0;
   accent-color: var(--accent);
+}
+/* A big jump: an orange dot on the track, like a question. The button is 24px for the pointer; the dot inside is 9px.
+   Its place follows the thumb's centre, which travels from 8px in to 8px short of each end. */
+.replay-spike {
+  position: absolute;
+  top: 50%;
+  left: calc(8px + (100% - 16px) * var(--at));
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.replay-spike::after {
+  content: "";
+  position: absolute;
+  inset: 7.5px;
+  border-radius: 50%;
+  background: var(--caution);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.replay-spike:hover::after {
+  inset: 5.5px;
+}
+/* On the jump itself, the thumb shows where you are. */
+.replay-spike.is-here {
+  visibility: hidden;
+}
+.replay-spike:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: 50%;
 }
 
 /* ---------- dialog ---------- */
@@ -954,6 +996,40 @@ button.annotation-chip:hover {
   gap: 8px;
   justify-content: flex-end;
   margin-top: 16px;
+}
+/* The replay's full draft: as much of the panel as it can take, with the text scrolling between the status and the controls. */
+.replay-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 16px);
+  max-width: 760px;
+  height: calc(100vh - 16px);
+  max-height: none;
+  padding: 16px;
+}
+.replay-dialog .replay-where,
+.replay-dialog .replay-what {
+  margin: 0 0 8px;
+}
+.replay-dialog .replay-what {
+  margin-top: 8px;
+}
+.replay-full {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  overflow: auto;
+  padding: 16px 18px;
+  font-size: 15px;
+  line-height: 1.6;
+  mask-image: none;
+}
+.replay-full:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.replay-dialog .dialog-actions {
+  margin-top: 12px;
 }
 .stack {
   display: grid;

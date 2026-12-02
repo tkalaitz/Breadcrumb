@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Dialog } from "./Dialog";
 import { countWords, type Replay as ReplayModel, type ReplayMark } from "@breadcrumb/analytics";
 import type { Source } from "@breadcrumb/protocol";
 import { formatDateTime, plural } from "./format";
@@ -141,6 +142,8 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
   const { from, to } = windowAround(text, caret);
 
   const words = countWords(text);
+  // Orange dots on the slider: the big jumps, where the questions point.
+  const spikes = useMemo(() => replay.spikes(), [replay]);
   const where = step
     ? `Session ${step.session + 1} of ${sessionCount}, ${formatDateTime(step.event.t)}`
     : `Before the first edit, ${formatDateTime(sessionStart(0))}`;
@@ -188,37 +191,44 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
     onSeek(Math.max(0, Math.min(last, to)));
   };
 
-  return (
-    <div className="card replay">
-      <TipHeading
-        className="card-title"
-        label="About the replay"
-        tip={[
-          "The draft played back one edit at a time, rebuilt from the edit history of the Doc. Pauses of 2 minutes or more are skipped.",
-          "The newest text is marked: mint for typed text, yellow for text that arrived in one edit. The line on the word-count chart shows the same moment.",
-        ]}
-      >
-        Replay
-      </TipHeading>
-      <p className="replay-where small">
-        <span>{where}</span>
-        <span className="num">{plural(words, "word")}</span>
-      </p>
-      <div className="replay-text" ref={box} aria-hidden="true">
-        {from > 0 && <span className="replay-elided">…</span>}
-        {text.length ? pieces(text, from, to, marks, caret, reviewer) : <span className="replay-caret" />}
-        {to < text.length && <span className="replay-elided">…</span>}
-      </div>
-      <p className="replay-what small" aria-hidden="true">
-        {what}
-      </p>
-      <div className="replay-controls">
-        <button type="button" className="button button-small" onClick={() => onPlaying(!playing)} aria-pressed={playing}>
-          {playing ? "Pause" : at >= last ? "Play from the start" : "Play"}
-        </button>
-        <button type="button" className="button button-small button-quiet" onClick={() => seek(at - 1)} disabled={at <= 0} aria-label="Previous edit">
-          ‹
-        </button>
+  // Open in a dialog, the whole draft at this moment, to read it as a document while it plays or while stepping through it.
+  const [expanded, setExpanded] = useState(false);
+  const full = useRef<HTMLDivElement>(null);
+  // Follow the writing point when it moves, but leave the reader's own scrolling alone otherwise.
+  useLayoutEffect(() => {
+    const follow = () => {
+      const el = full.current;
+      const caretEl = el?.querySelector<HTMLElement>(".replay-caret");
+      if (!el || !caretEl) return;
+      const top = caretEl.offsetTop;
+      if (top < el.scrollTop + 40 || top > el.scrollTop + el.clientHeight - 60) el.scrollTop = Math.max(0, top - el.clientHeight * 0.6);
+    };
+    follow();
+    // Just opened, the dialog isn't laid out until it's shown: measure again on the next frame.
+    const frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  }, [at, expanded]);
+
+  const whereLine = (
+    <p className="replay-where small">
+      <span>{where}</span>
+      <span className="num">{plural(words, "word")}</span>
+    </p>
+  );
+  const whatLine = (
+    <p className="replay-what small" aria-hidden="true">
+      {what}
+    </p>
+  );
+  const controls = (
+    <div className="replay-controls">
+      <button type="button" className="button button-small" onClick={() => onPlaying(!playing)} aria-pressed={playing} data-autofocus>
+        {playing ? "Pause" : at >= last ? "Play from the start" : "Play"}
+      </button>
+      <button type="button" className="button button-small button-quiet" onClick={() => seek(at - 1)} disabled={at <= 0} aria-label="Previous edit">
+        ‹
+      </button>
+      <div className="replay-track">
         <input
           type="range"
           className="replay-slider"
@@ -230,10 +240,69 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
           aria-label="Position in the edit history"
           aria-valuetext={status}
         />
-        <button type="button" className="button button-small button-quiet" onClick={() => seek(at + 1)} disabled={at >= last} aria-label="Next edit">
-          ›
-        </button>
+        {spikes.map((k) => {
+          const label = `${plural(k.words, "word")} ${k.src === "paste-external" && !reviewer ? "pasted" : "added in one block"}, ${formatDateTime(replay.steps[k.at - 1]!.event.t)}`;
+          return (
+            <button
+              key={k.at}
+              type="button"
+              className={`replay-spike${k.at === at ? " is-here" : ""}`}
+              style={{ "--at": last ? k.at / last : 0 } as CSSProperties}
+              onClick={() => seek(k.at)}
+              aria-label={`Go to: ${label}`}
+              title={label}
+            />
+          );
+        })}
       </div>
+      <button type="button" className="button button-small button-quiet" onClick={() => seek(at + 1)} disabled={at >= last} aria-label="Next edit">
+        ›
+      </button>
+    </div>
+  );
+  const tip = [
+    "The draft played back one edit at a time, rebuilt from the edit history of the Doc. Pauses of 2 minutes or more are skipped.",
+    "The newest text is marked: mint for typed text, yellow for text that arrived in one edit. The line on the word-count chart shows the same moment.",
+    "An orange dot on the slider marks each paste or block of 40 words or more. Click a dot to go there.",
+  ];
+
+  return (
+    <div className="card replay">
+      <TipHeading
+        className="card-title"
+        label="About the replay"
+        tip={tip}
+        end={
+          <button type="button" className="link-button" onClick={() => setExpanded(true)}>
+            Open full draft
+          </button>
+        }
+      >
+        Replay
+      </TipHeading>
+      {whereLine}
+      <div className="replay-text" ref={box} aria-hidden="true">
+        {from > 0 && <span className="replay-elided">…</span>}
+        {text.length ? pieces(text, from, to, marks, caret, reviewer) : <span className="replay-caret" />}
+        {to < text.length && <span className="replay-elided">…</span>}
+      </div>
+      {whatLine}
+      {controls}
+
+      <Dialog open={expanded} title="Replay: the full draft" tip={tip} tipLabel="About the replay" onClose={() => setExpanded(false)} className="dialog replay-dialog">
+        {whereLine}
+        {/* The text is for reading; the slider's description says the same for a screen reader. */}
+        <div className="replay-text replay-full" ref={full} tabIndex={0} aria-label={`The draft at this point: ${plural(words, "word")}`}>
+          {text.length ? pieces(text, 0, text.length, marks, caret, reviewer) : <span className="replay-caret" />}
+        </div>
+        {whatLine}
+        {controls}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={() => setExpanded(false)}>
+            Close
+          </button>
+        </div>
+      </Dialog>
     </div>
   );
 }

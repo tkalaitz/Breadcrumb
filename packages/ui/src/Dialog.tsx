@@ -8,6 +8,7 @@ export function Dialog({
   tip,
   tipLabel,
   onClose,
+  className = "dialog",
   children,
 }: {
   open: boolean;
@@ -16,6 +17,8 @@ export function Dialog({
   tip?: TipContent | undefined;
   tipLabel?: string | undefined;
   onClose: () => void;
+  /** Classes for the dialog element: "dialog" plus any of its own. */
+  className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -34,7 +37,7 @@ export function Dialog({
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby="dialog-title" onClose={onClose} onCancel={onClose}>
+    <dialog ref={ref} className={className} aria-labelledby="dialog-title" onClose={onClose} onCancel={onClose}>
       {open && (
         <>
           <TipHeading as="h2" id="dialog-title" className="dialog-title" tip={tip} {...(tipLabel ? { label: tipLabel } : {})}>

@@ -1,5 +1,7 @@
 import { applyEvent, type EditEvent, type Source } from "@breadcrumb/protocol";
 import { ACTIVE_GAP_MS } from "./pacing";
+import { PROMPT_THRESHOLDS } from "./prompts";
+import { countWords } from "./util";
 import type { SessionView } from "./views";
 
 /** One edit in the replay, in writing order. */
@@ -103,6 +105,20 @@ export class Replay {
       if (i === 0 || this.steps[i - 1]!.session !== s.session) starts.push(i + 1);
     });
     return starts;
+  }
+
+  /**
+   * The big jumps in the draft: each edit that brought in many words at once from outside it (a paste or a block), as
+   * the position just after it. The same size as a question about a paste or block, so the two agree.
+   */
+  spikes(minWords = PROMPT_THRESHOLDS.externalPasteWords): { at: number; words: number; src: Source }[] {
+    const out: { at: number; words: number; src: Source }[] = [];
+    this.steps.forEach(({ event: e }, i) => {
+      if (e.src !== "paste-external" && e.src !== "block") return;
+      const words = countWords(e.ins);
+      if (words >= minWords) out.push({ at: i + 1, words, src: e.src });
+    });
+    return out;
   }
 
   /**

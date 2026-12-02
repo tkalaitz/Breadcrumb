@@ -67,4 +67,20 @@ describe("replay", () => {
     expect(r.positionAtX(29_999)).toBe(1);
     expect(r.positionAtX(30_000)).toBe(4);
   });
+
+  it("finds the big pastes and blocks, not typing or moves", () => {
+    const t = Date.UTC(2026, 10, 18, 22);
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
+    const events: EditEvent[] = [
+      { v: 1, seq: 0, t, pos: 0, del: 0, ins: "Start. ", src: "typed" },
+      { v: 1, seq: 1, t: t + 1000, pos: 7, del: 0, ins: many(45), src: "block" },
+      { v: 1, seq: 2, t: t + 2000, pos: 0, del: 0, ins: many(39) + " ", src: "paste-external" },
+      { v: 1, seq: 3, t: t + 3000, pos: 0, del: 0, ins: many(60) + " ", src: "paste-internal" },
+      { v: 1, seq: 4, t: t + 4000, pos: 0, del: 0, ins: many(50) + " ", src: "paste-external" },
+    ];
+    expect(new Replay(viewsFromEvents(events)).spikes()).toEqual([
+      { at: 2, words: 45, src: "block" },
+      { at: 5, words: 50, src: "paste-external" },
+    ]);
+  });
 });
