@@ -31,6 +31,9 @@
   /* Pastes and blocks: a deep yellow for lines and dots (3:1 on white), a bright one for the tint. */
   --paste: #b38600;
   --paste-tint: rgba(250, 204, 21, 0.3);
+  /* Paler tints for the replay's recent text: mint for typing, a light yellow for a block of unknown origin. */
+  --data-tint: rgba(55, 149, 124, 0.16);
+  --block-tint: rgba(250, 204, 21, 0.14);
   /* The mint, dark enough for small text (5:1 on white). */
   --data-text: #2b7a64;
   --insert: var(--data);
@@ -83,6 +86,8 @@
     --caution: #f28c38;
     --paste: #facc15;
     --paste-tint: rgba(250, 204, 21, 0.16);
+    --data-tint: rgba(91, 207, 176, 0.16);
+    --block-tint: rgba(250, 204, 21, 0.08);
     --data-text: #5bcfb0;
     --delete: #f2f2f2;
     --seg-paste-external: #facc15;
@@ -823,6 +828,101 @@ button.annotation-chip:hover {
   margin-top: 4px;
   font-size: 12px;
   color: var(--text-2);
+}
+
+.growth-playhead {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* Replay: the draft around the writing point, at one moment of its history. */
+.replay-where {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.replay-text {
+  position: relative;
+  height: 13.5em;
+  overflow: hidden;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  font-family: var(--font-prose);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The newest text sits low in the box, so older text above it fades out. */
+.replay-text.is-cut {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 2.5em);
+}
+.replay-elided {
+  color: var(--text-2);
+}
+/* Recent text keeps its source's hue as a tint, with an underline so the source doesn't rest on colour alone. */
+.replay-mark {
+  color: inherit;
+  background: none;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.replay-mark.is-typed {
+  background: var(--data-tint);
+  text-decoration-color: var(--data);
+}
+.replay-mark.is-paste {
+  background: var(--paste-tint);
+  text-decoration-color: var(--paste);
+}
+.replay-mark.is-block {
+  background: var(--block-tint);
+  text-decoration-color: var(--paste);
+  text-decoration-style: dashed;
+}
+.replay-mark.is-other {
+  background: var(--surface-2);
+  text-decoration-color: var(--border-field);
+}
+.replay-mark.is-latest {
+  text-decoration-thickness: 3px;
+}
+.replay-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin: 0 -1px;
+  vertical-align: text-bottom;
+  background: var(--text);
+}
+.replay-what {
+  min-height: 1.5em;
+  margin: 8px 0;
+}
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.replay-controls .button:first-child {
+  min-width: 64px;
+  margin-right: 4px;
+}
+.replay-controls .button-quiet {
+  min-width: 30px;
+  padding: 0;
+  font-size: 18px;
+}
+.replay-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
 }
 
 /* ---------- dialog ---------- */

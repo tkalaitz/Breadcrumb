@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { excerpt, isGone, paragraphNumber, passageOf, type Analysis, type PasteEntry, type PromptPassage, type SessionView } from "@breadcrumb/analytics";
+import { useMemo, useState, type ReactNode } from "react";
+import { excerpt, isGone, paragraphNumber, passageOf, Replay, type Analysis, type PasteEntry, type PromptPassage, type SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
 import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceGroup, type SourceKey } from "./sources";
 import type { AnnotationTarget } from "./AnnotationDialog";
 import { DraftGrowth } from "./DraftGrowth";
+import { ReplayCard } from "./Replay";
 import { WritingDays } from "./WritingDays";
 import {
   describeProcess,
@@ -469,6 +470,10 @@ function DocMap({ analysis, outline, locate }: { analysis: Analysis; outline: re
 export function ProcessPanel({ analysis, outline, annotations, onAnnotate, perspective = "writer", about, badge, children, locate }: Props) {
   const reviewer = perspective === "reviewer";
   const [allSessions, setAllSessions] = useState(false);
+  // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
+  const replay = useMemo(() => (analysis ? new Replay(analysis.views) : null), [analysis?.views]);
+  const [replayAt, setReplayAt] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
   const heading = (
     <TipHeading as="h2" id="process-title" className="panel-title" tip={about} end={badge}>
       Summary
@@ -485,6 +490,9 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
   }
 
   const { pacing, rhythm, composition, ledger, prompts, views, text } = analysis;
+  const canReplay = replay !== null && replay.replayable && replay.steps.length > 1;
+  const shownAt = canReplay ? Math.min(replayAt ?? replay.length - 1, replay.length - 1) : 0;
+  const playhead = canReplay && replayAt !== null ? (shownAt > 0 ? replay.steps[shownAt - 1]!.x : 0) : undefined;
   // Every request to point at a passage carries the text's landmarks, so the page can find its way there.
   const pointer: LocateProps | undefined = locate && {
     ...locate,
@@ -560,6 +568,7 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
         <DraftGrowth
           analysis={analysis}
           reviewer={reviewer}
+          playhead={playhead}
           extra={
             <Term tip="The number of characters deleted for each 100 characters added.">
               {Math.round(rhythm.deletionRatio * 100)} characters deleted per 100 added
@@ -567,6 +576,19 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
           }
         />
       </div>
+
+      {canReplay && (
+        <ReplayCard
+          replay={replay}
+          at={shownAt}
+          onSeek={setReplayAt}
+          playing={playing}
+          onPlaying={setPlaying}
+          reviewer={reviewer}
+          sessionStart={(i) => views[i]?.start ?? 0}
+          sessionCount={views.length}
+        />
+      )}
 
       {children}
 

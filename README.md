@@ -76,6 +76,7 @@ The parts of the panel, from top to bottom:
 | --- | --- |
 | Summary | A few sentences on when the Doc was written, how much at a time, and where the text came from. |
 | Word count over time | A line chart of the number of words in the draft. Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions. A date under the chart marks the first session of that day. |
+| Replay | The draft played back one edit at a time, around the place being written. The newest text is marked in the colors below. Drag the slider or click **Play**. A line on the word-count chart marks the same moment. |
 | Who wrote this | Each account's share of the added text. Appears only when more than one account edited the Doc. |
 | Questions | Places where the edit history shows what happened, but not why, such as a long paste. Only the writer can answer them. A question about many passages lists them when you click **Show the passages**. |
 | Text sources | The share of the text that the writer typed, pasted, or added in one block. **Text sources by section** shows the same mix for each section, from the top of the Doc. A Doc with fewer than two headings shows it for each paragraph. The title, a table of contents, and a heading with no text under it show as thin bars. Breadcrumb finds titles and headings from the paragraph styles in Google Docs, such as **Title** and **Heading 1**. |

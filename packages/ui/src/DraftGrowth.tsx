@@ -27,9 +27,20 @@ interface Point {
 /**
  * Word count over time: the draft's length in words against active writing time (pauses of 2 minutes or more left out, as in
  * "active time"). Typing increases the count slowly, text that arrived in one edit increases it at one point, and deleted text decreases it. New sessions are
- * marked on the line. The biggest jump is labelled with what it was.
+ * marked on the line. The biggest jump is labelled with what it was. While the replay is in use, a line marks its moment.
  */
-export function DraftGrowth({ analysis, reviewer, extra }: { analysis: Analysis; reviewer: boolean; extra?: ReactNode }) {
+export function DraftGrowth({
+  analysis,
+  reviewer,
+  extra,
+  playhead,
+}: {
+  analysis: Analysis;
+  reviewer: boolean;
+  extra?: ReactNode;
+  /** Active writing time to mark with a line, ms: the moment the replay shows. */
+  playhead?: number;
+}) {
   const { views, text, ledger } = analysis;
   const finalChars = text.length;
   const wordsPerChar = finalChars ? countWords(text) / finalChars : 0;
@@ -116,6 +127,9 @@ export function DraftGrowth({ analysis, reviewer, extra }: { analysis: Analysis;
         ))}
         <line x1={0} x2={W} y1={TOP + H} y2={TOP + H} className="growth-base" />
         <path d={d} className="growth-line" />
+        {playhead !== undefined && (
+          <line x1={(playhead / maxX) * W} x2={(playhead / maxX) * W} y1={TOP - 4} y2={TOP + H} className="growth-playhead" />
+        )}
         {mark && (
           <>
             <circle cx={px(mark)} cy={py(mark)} r={3} className="growth-mark" />
