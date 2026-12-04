@@ -54,11 +54,11 @@ function sourceChars(spans: readonly Span[], from = 0, to = Infinity): { key: So
 const ARRIVED: Record<SourceKey, string> = {
   typed: "was typed in this Doc",
   dictation: "was dictated",
-  burst: "was entered all at once",
+  burst: "came from dictation or a text expander",
   ime: "was composed with an input method",
   autocorrect: "came from autocorrect",
   replace: "came from find and replace",
-  block: "arrived in large blocks",
+  block: "appeared all at once, in large chunks",
   "paste-internal": "was moved within the draft",
   "paste-external": "was pasted from elsewhere",
   annotated: "has a comment from the writer",
@@ -79,35 +79,36 @@ export function describeProcess(analysis: Analysis, fmt: Formatters = defaultFor
   if (!sessions.length) return [];
   const sentences: string[] = [];
   const words = plural(countWords(text), "word");
-  const active = `${fmt.duration(pacing.totalActiveMs)} of active writing`;
+  const active = `${fmt.duration(pacing.totalActiveMs)} of writing time, not counting breaks`;
   const first = sessions[0]!.start;
   const last = sessions[sessions.length - 1]!.start;
 
   // When, and how much time.
-  if (sessions.length === 1) sentences.push(`${words}, written in one session on ${fmt.day(first)}, with ${active}.`);
-  else if (sameDay(first, last)) sentences.push(`${words}, written on ${fmt.day(first)} in ${sessions.length} sessions, with ${active}.`);
-  else sentences.push(`${words}, written over ${pacing.spanDays} days (${fmt.range(first, last)}) in ${sessions.length} sessions, with ${active}.`);
+  // A session is one sitting: a break of 10 minutes or more starts the next one.
+  if (sessions.length === 1) sentences.push(`This Doc has ${words}, written in one sitting on ${fmt.day(first)}, with ${active}.`);
+  else if (sameDay(first, last)) sentences.push(`This Doc has ${words}, written on ${fmt.day(first)} in ${sessions.length} separate sittings, with ${active}.`);
+  else sentences.push(`This Doc has ${words}, written over ${pacing.spanDays} days (${fmt.range(first, last)}) in ${sessions.length} separate sittings, with ${active}.`);
 
   // Where the text came from.
   const total = spans.reduce((n, s) => n + s.end - s.start, 0);
   const groups = groupChars(spans);
   const arrived = (["paste-external", "block"] as const).map((key) => ({ key, chars: groups[key] })).sort((a, b) => b.chars - a.chars)[0]!;
   if (total && arrived.chars / total >= 0.2) {
-    const how = arrived.key === "paste-external" ? "pasted from elsewhere" : "added in large blocks";
+    const how = arrived.key === "paste-external" ? "pasted in from somewhere else" : "added all at once (not typed)";
     const entries = ledger.filter((e) => e.src === arrived.key && e.surviving > 0).sort((a, b) => b.surviving - a.surviving);
     const largest = entries[0];
     if (!largest) {
       sentences.push(`${pct(arrived.chars, total)} of the text was ${how}.`);
     } else if (entries.every((e) => sameDay(e.t, largest.t))) {
-      const pieces = entries.length === 1 ? `one passage of ${plural(largest.words, "word")}` : `${entries.length} passages`;
+      const pieces = entries.length === 1 ? `one chunk of ${plural(largest.words, "word")}` : `${entries.length} chunks`;
       sentences.push(`${pct(arrived.chars, total)} of the text was ${how} on ${fmt.day(largest.t)}, in ${pieces}.`);
     } else {
-      sentences.push(`${pct(arrived.chars, total)} of the text was ${how}, in ${entries.length} passages.`);
+      sentences.push(`${pct(arrived.chars, total)} of the text was ${how}, in ${entries.length} chunks.`);
       sentences.push(`The largest, ${plural(largest.words, "word")}, arrived on ${fmt.day(largest.t)}.`);
     }
     const kept = entries.reduce((n, e) => n + e.surviving, 0) / Math.max(1, entries.reduce((n, e) => n + e.chars, 0));
-    if (entries.length && kept >= 0.9) sentences.push(entries.length === 1 ? "That passage is almost unchanged since." : "Those passages are almost unchanged since.");
-    else if (entries.length && kept <= 0.5) sentences.push("Much of that text was cut or rewritten later.");
+    if (entries.length && kept >= 0.9) sentences.push(entries.length === 1 ? "That chunk has barely been changed since." : "Those chunks have barely been changed since.");
+    else if (entries.length && kept <= 0.5) sentences.push("Much of that text was later cut or rewritten.");
   } else if (total) {
     if (groups.typed / total >= 0.8) sentences.push("Nearly all of the text was typed in this Doc.");
     else {
@@ -120,17 +121,17 @@ export function describeProcess(analysis: Analysis, fmt: Formatters = defaultFor
 
   // How much revising.
   const r = Math.round(rhythm.deletionRatio * 100);
-  sentences.push(`Revision was ${r < 10 ? "light" : r < 35 ? "moderate" : "heavy"}: ${r} characters deleted for every 100 added.`);
+  sentences.push(`${r < 10 ? "There was little revising" : r < 35 ? "There was some revising" : "There was a lot of revising"}: ${plural(r, "character")} deleted for every 100 added.`);
 
   // What is left to review.
   const paragraphs = [...new Set(prompts.filter((p) => p.anchor.type === "text").map((p) => paragraphNumber(text, (p.anchor as { from: number }).from)))].sort((a, b) => a - b);
   const general = prompts.length - prompts.filter((p) => p.anchor.type === "text").length;
   const about = [
     ...(paragraphs.length ? [paragraphs.length === 1 ? `paragraph ${paragraphs[0]}` : `paragraphs ${listFormat.format(paragraphs.map(String))}`] : []),
-    ...(general ? ["the whole Doc"] : []),
+    ...(general ? ["the Doc as a whole"] : []),
   ];
-  if (!prompts.length) sentences.push("No questions to review.");
-  else sentences.push(`${prompts.length === 1 ? "One question" : `${prompts.length} questions`} to review about ${listFormat.format(about)}.`);
+  if (!prompts.length) sentences.push("Breadcrumb found nothing that needs a question.");
+  else sentences.push(`Breadcrumb found ${prompts.length === 1 ? "one question" : `${prompts.length} questions`} a reviewer might ask, about ${listFormat.format(about)}. See Questions below.`);
 
   return sentences;
 }
@@ -367,11 +368,11 @@ export function passageMap(analysis: Analysis, outline?: readonly OutlineEntry[]
 const TRAIT: Record<SourceKey, string> = {
   typed: "Typed",
   dictation: "Dictated",
-  burst: "All at once",
+  burst: "Dictation",
   ime: "Input method",
   autocorrect: "Autocorrect",
   replace: "Replaced",
-  block: "Block",
+  block: "All at once",
   "paste-internal": "Moved",
   "paste-external": "Pasted",
   annotated: "Commented",
@@ -410,9 +411,9 @@ export function outcomeOf(e: PasteEntry): Outcome {
 
 /** The groups, in order, with a name and a line that says what each one means. */
 export const OUTCOME_INFO: Record<Outcome, { name: string; hint: string }> = {
-  unedited: { name: "Pasted and unedited", hint: "Still as it arrived, or nearly." },
+  unedited: { name: "Not changed since", hint: "Still as it arrived, or nearly." },
   changed: {
-    name: "Pasted and revised or deleted",
+    name: "Changed or deleted since",
     hint: "The writer rewrote or deleted this text after it arrived. Each row shows how the text arrived, and tells what is in the Doc now.",
   },
 };

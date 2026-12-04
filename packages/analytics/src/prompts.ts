@@ -94,7 +94,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
     prompts.push({
       id: `large-external-paste:${entry.seq}`,
       rule: "large-external-paste",
-      message: `Paragraph ${paragraphNumber(finalText, from)} includes a pasted passage of ${words} words. What is its source?`,
+      message: `Paragraph ${paragraphNumber(finalText, from)} contains ${words} words that were pasted in. Where are they from?`,
       anchor: makeTextAnchor(finalText, from, to),
     });
   }
@@ -119,7 +119,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
     prompts.push({
       id: "large-blocks-summary",
       rule: "large-blocks-summary",
-      message: `${share}% of this text arrived in large blocks: ${blocks.length} passages of 40 or more words. Did you draft this text in a different place?`,
+      message: `${share}% of this text appeared all at once instead of being typed here, in ${blocks.length} chunks of 40 or more words. Did you write it somewhere else first?`,
       anchor: { type: "general" },
       passages: blocks.map((b) => ({ seq: b.entry.seq, from: b.from, to: b.to, words: b.words })).sort((a, b) => a.from - b.from),
     });
@@ -128,7 +128,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
       prompts.push({
         id: `large-block:${b.entry.seq}`,
         rule: "large-block",
-        message: `Paragraph ${paragraphNumber(finalText, b.from)} arrived as one block of ${b.words} words. Where did you draft it?`,
+        message: `Paragraph ${paragraphNumber(finalText, b.from)} appeared all at once (${b.words} words) instead of being typed here. Where did you write it?`,
         anchor: makeTextAnchor(finalText, b.from, b.to),
       });
     }

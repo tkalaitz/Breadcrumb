@@ -51,7 +51,7 @@ The signed-in account is identified from the Docs page's startup data (`ogi`, th
 
 Because this is a guess, the panel has a **View as: Writer / Reviewer** switch. Its ⓘ tip says why Breadcrumb chose what it did ("Breadcrumb chose this view because you added 100% of the text in this tab."). It remembers a manual choice per Doc and tab in this browser, and offers **Use automatic view** to undo it. It changes wording and editing controls only, never the data. It also lets a writer preview exactly what a reviewer sees.
 
-Not shared with reviewers yet: the writer's comments, and the pastes Breadcrumb noticed live on the writer's computer (reviewers see those as "added in one block"). Sharing these is the next step (a Breadcrumb record file in the writer's Google Drive).
+Not shared with reviewers yet: the writer's comments, and the pastes Breadcrumb noticed live on the writer's computer (reviewers see those as "added all at once"). Sharing these is the next step (a Breadcrumb record file in the writer's Google Drive).
 
 To preview both views without Chrome: `npm run dev`, then open `/sidepanel.html`, `/sidepanel.html?as=reviewer`, or `/sidepanel.html?as=no-access`.
 
@@ -72,6 +72,6 @@ Open http://localhost:5174/sidepanel.html. Outside the extension, the panel runs
 ## Known limits
 
 - Reads Docs' internal revision endpoint, which is undocumented and could change. Format notes: `docs/spikes/google-docs-history.md`.
-- History alone can't tell a paste from voice typing, Smart Compose or text drafted elsewhere. Such insertions are labeled "Added in one block". Live signals upgrade them to "Pasted from elsewhere" or "Input method" only when the extension saw the event.
+- History alone can't tell a paste from voice typing, Smart Compose or text drafted elsewhere. Such insertions are labeled "Added all at once". Live signals upgrade them to "Pasted from elsewhere" or "Input method" only when the extension saw the event.
 - Edits by collaborators are included in the views, with a per-account breakdown. Accounts other than yours appear as "The writer" or "Account N" (the revision log has IDs, not names).
 - No sealing or submission yet (milestone M3).

@@ -44,6 +44,6 @@ describe("demo samples", async () => {
 
   it("points the paste prompt at paragraph 2 of the paste sample", () => {
     const [prompt] = analyzeBundle(samples[2]!.bundle).prompts;
-    expect(prompt!.message).toMatch(/^Paragraph 2 includes a pasted passage of \d+ words/);
+    expect(prompt!.message).toMatch(/^Paragraph 2 contains \d+ words that were pasted in/);
   });
 });

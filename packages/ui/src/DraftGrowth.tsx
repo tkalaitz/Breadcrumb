@@ -113,7 +113,7 @@ export function DraftGrowth({
   const words = (chars: number) => Math.round(chars * wordsPerChar);
   const finalWords = words(finalChars);
   const label =
-    `The draft grew to ${formatNumber(finalWords)} words over ${formatDuration(x)} of active writing, in ${plural(views.length, "session")}` +
+    `The draft grew to ${formatNumber(finalWords)} words over ${formatDuration(x)} of writing time, in ${plural(views.length, "session")}` +
     (dates.length > 1 ? `, from ${dateFormat.format(first)} to ${dateFormat.format(lastStart)}.` : ".") +
     (biggest ? ` The biggest jump: ${markLabel.slice(1)}, in session ${biggest.session + 1}.` : "");
 
@@ -153,9 +153,9 @@ export function DraftGrowth({
         ))}
       </div>
       <figcaption className="growth-key">
-        <span>Words in the draft, up to {formatNumber(words(maxY))}</span>
+        <span>The line's height is the word count ({formatNumber(words(maxY))} at the top)</span>
         <span>
-          {plural(views.length, "session")}, {formatDuration(x)} of active writing
+          {plural(views.length, "session")}, {formatDuration(x)} of writing time
         </span>
         {extra && <span>{extra}</span>}
       </figcaption>

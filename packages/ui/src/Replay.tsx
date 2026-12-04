@@ -41,10 +41,10 @@ function describeStep(src: Source, ins: string, del: number, reviewer: boolean):
   const added = (() => {
     switch (src) {
       case "paste-external":
-        return reviewer ? `Added ${amount} in one block` : `Pasted ${amount} from elsewhere`;
+        return reviewer ? `Added ${amount} all at once` : `Pasted ${amount} from elsewhere`;
       case "block":
       case "burst":
-        return `Added ${amount} in one block`;
+        return `Added ${amount} all at once`;
       case "paste-internal":
         return `Moved ${amount} within the draft`;
       case "undo":
@@ -241,7 +241,7 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
           aria-valuetext={status}
         />
         {spikes.map((k) => {
-          const label = `${plural(k.words, "word")} ${k.src === "paste-external" && !reviewer ? "pasted" : "added in one block"}, ${formatDateTime(replay.steps[k.at - 1]!.event.t)}`;
+          const label = `${plural(k.words, "word")} ${k.src === "paste-external" && !reviewer ? "pasted" : "added all at once"}, ${formatDateTime(replay.steps[k.at - 1]!.event.t)}`;
           return (
             <button
               key={k.at}
@@ -262,8 +262,8 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
   );
   const tip = [
     "The draft played back one edit at a time, rebuilt from the edit history of the Doc. Pauses of 2 minutes or more are skipped.",
-    "The newest text is marked: mint for typed text, yellow for text that arrived in one edit. The line on the word-count chart shows the same moment.",
-    "An orange dot on the slider marks each paste or block of 40 words or more. Click a dot to go there.",
+    "The newest text is marked: mint for typed text, yellow for text that appeared all at once. The line on the word-count chart shows the same moment.",
+    "An orange dot on the slider marks each moment when 40 or more words appeared at once. Click a dot to go there.",
   ];
 
   return (
@@ -280,6 +280,7 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
       >
         Replay
       </TipHeading>
+      <p className="card-lead">Watch the draft being written, one edit at a time. Orange dots on the slider mark big jumps.</p>
       {whereLine}
       <div className="replay-text" ref={box} aria-hidden="true">
         {from > 0 && <span className="replay-elided">…</span>}

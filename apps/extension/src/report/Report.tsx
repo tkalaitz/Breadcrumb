@@ -51,8 +51,8 @@ export interface ReportData {
 
 const LEDGER_KIND: Record<PasteEntry["src"], string> = {
   "paste-external": "Pasted from elsewhere",
-  "paste-internal": "Moved within draft",
-  block: "Added in one block",
+  "paste-internal": "Moved within the draft",
+  block: "Added all at once",
 };
 
 const share = (s: number) => (s < 0.01 ? "under 1%" : `${Math.round(s * 100)}%`);
@@ -112,13 +112,13 @@ export function Report({ data }: { data: ReportData }) {
             <dd>{pacing.days.length}</dd>
           </div>
           <div>
-            <dt>Active time</dt>
+            <dt>Writing time</dt>
             <dd>{formatDuration(pacing.totalActiveMs)}</dd>
           </div>
           <div>
             <dt>Revision</dt>
             <dd>
-              {Math.round(rhythm.deletionRatio * 100)} <span>deleted per 100 added</span>
+              {Math.round(rhythm.deletionRatio * 100)} <span>characters deleted per 100 added</span>
             </dd>
           </div>
         </dl>
@@ -182,7 +182,7 @@ export function Report({ data }: { data: ReportData }) {
       )}
 
       <section className="report-keep">
-        <h2>Text sources</h2>
+        <h2>Where the text came from</h2>
         <div className="composition-bar" aria-hidden="true">
           {groups.map((g) => (
             <span key={g.key} className={`seg-${g.key}`} style={{ flexGrow: g.chars }} />
@@ -244,10 +244,11 @@ export function Report({ data }: { data: ReportData }) {
       </section>
 
       <section>
-        <h2>Pasted text</h2>
+        <h2>Text that wasn't typed</h2>
         <p className="report-note report-lead">
-          Text that arrived in one edit instead of being typed, and what the writer did with it after. A “One block” row may not
-          be a paste: it can also be voice typing, Smart Compose or an accepted suggestion.
+          Each row is a chunk of text that appeared in a single edit: pasted in, moved from another part of the Doc, or added all at
+          once. “Still in Doc” shows how much of it the writer kept. An “Added all at once” row is not necessarily a paste: it can also be
+          voice typing, Smart Compose, an accepted suggestion, or text written in another app.
         </p>
         {ledger.length ? (
           <table className="report-table">
@@ -256,7 +257,7 @@ export function Report({ data }: { data: ReportData }) {
                 <th>When</th>
                 <th>What</th>
                 <th className="num">Words</th>
-                <th className="num">Kept</th>
+                <th className="num">Still in Doc</th>
               </tr>
             </thead>
             {OUTCOME_ORDER.map((outcome) => {
@@ -319,7 +320,7 @@ export function Report({ data }: { data: ReportData }) {
             <tr>
               <th>Session</th>
               <th>When</th>
-              <th className="num">Active</th>
+              <th className="num">Writing time</th>
               <th className="num">Added</th>
               <th className="num">Deleted</th>
             </tr>
@@ -348,7 +349,7 @@ export function Report({ data }: { data: ReportData }) {
           {reviewer
             ? " This history came from Google's servers, not from the writer's computer."
             : data.livePastes > 0
-              ? ` Breadcrumb recorded ${plural(data.livePastes, "paste")} on the writer's computer. A reviewer's copy of this report shows that text as “Added in one block”.`
+              ? ` Breadcrumb recorded ${plural(data.livePastes, "paste")} on the writer's computer. A reviewer's copy of this report shows that text as “Added all at once”.`
               : ""}
         </p>
         <dl className="report-terms">
@@ -360,18 +361,18 @@ export function Report({ data }: { data: ReportData }) {
           ))}
           <div>
             <dt>Session</dt>
-            <dd>A new session starts after a break of 10 minutes or more.</dd>
+            <dd>One sitting. A break of 10 minutes or more starts a new session.</dd>
           </div>
           <div>
-            <dt>Active time</dt>
+            <dt>Writing time</dt>
             <dd>The time spent writing. Breadcrumb does not count pauses of 2 minutes or more.</dd>
           </div>
           <div>
             <dt>Revision</dt>
-            <dd>The number of characters deleted for each 100 characters added.</dd>
+            <dd>How much the writer revised: the number of characters deleted for each 100 characters added.</dd>
           </div>
           <div>
-            <dt>Kept</dt>
+            <dt>Still in Doc</dt>
             <dd>
               The percentage of a pasted or added passage that is still in the text, wherever it was moved to. 0% means that the
               writer later deleted or rewrote all of it.

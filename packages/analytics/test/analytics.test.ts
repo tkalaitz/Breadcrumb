@@ -65,7 +65,7 @@ describe("conversation prompts", () => {
     const { prompts } = analyze(viewsFromEvents(base));
     expect(prompts).toHaveLength(1);
     expect(prompts[0]!.rule).toBe("large-external-paste");
-    expect(prompts[0]!.message).toBe("Paragraph 2 includes a pasted passage of 60 words. What is its source?");
+    expect(prompts[0]!.message).toBe("Paragraph 2 contains 60 words that were pasted in. Where are they from?");
     expect(prompts[0]!.anchor).toMatchObject({ type: "text", from: 10, to: 10 + passage.length });
   });
 
@@ -136,7 +136,7 @@ describe("imported histories (blocks)", () => {
     const { prompts, ledger } = analyze(viewsFromEvents(blockEvents(2)));
     expect(ledger.map((e) => e.src)).toEqual(["block", "block"]);
     expect(prompts.map((p) => p.rule)).toEqual(["large-block", "large-block"]);
-    expect(prompts[0]!.message).toBe("Paragraph 1 arrived as one block of 60 words. Where did you draft it?");
+    expect(prompts[0]!.message).toBe("Paragraph 1 appeared all at once (60 words) instead of being typed here. Where did you write it?");
     expect(prompts.some((p) => /paste/i.test(p.message))).toBe(false);
   });
 
@@ -144,7 +144,7 @@ describe("imported histories (blocks)", () => {
     const { prompts } = analyze(viewsFromEvents(blockEvents(6)));
     expect(prompts).toHaveLength(1);
     expect(prompts[0]!.rule).toBe("large-blocks-summary");
-    expect(prompts[0]!.message).toMatch(/^100% of this text arrived in large blocks: 6 passages/);
+    expect(prompts[0]!.message).toMatch(/^100% of this text appeared all at once instead of being typed here, in 6 chunks/);
     // Each passage is listed, top to bottom, so the question can point at every one of them.
     const passages = prompts[0]!.passages!;
     expect(passages).toHaveLength(6);

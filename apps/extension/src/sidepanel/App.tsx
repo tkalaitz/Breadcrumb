@@ -395,7 +395,7 @@ function writerAbout(livePastes: number): TipContent {
     "Breadcrumb builds this view from the edit history of this Doc.",
     "Each person who can edit the Doc can see this view with Breadcrumb. These people can also open Version history in Google Docs.",
     ...(livePastes > 0
-      ? ["Breadcrumb labels the pastes that it recorded on this computer. Only you see these labels for now. Reviewers see the same text as “Added in one block”."]
+      ? ["Breadcrumb labels the pastes that it recorded on this computer. Only you see these labels for now. Reviewers see the same text as “Added all at once”."]
       : []),
   ];
 }

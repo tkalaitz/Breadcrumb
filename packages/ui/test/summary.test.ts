@@ -29,27 +29,27 @@ function typed(text: string, start = Date.UTC(2026, 10, 18, 15)): Analysis {
 describe("the summary", () => {
   it("tells a typed, revised draft as typed, with its revision", () => {
     const s = describeProcess(samples["iterative-reviser"]!, fmt);
-    expect(s[0]).toMatch(/^193 words, written over 7 days \(.+\) in 4 sessions, with 12 min of active writing\.$/);
+    expect(s[0]).toMatch(/^This Doc has 193 words, written over 7 days \(.+\) in 4 separate sittings, with 12 min of writing time, not counting breaks\.$/);
     expect(s).toContain("Nearly all of the text was typed in this Doc.");
-    expect(s).toContain("Revision was moderate: 27 characters deleted for every 100 added.");
-    expect(s[s.length - 1]).toBe("No questions to review.");
+    expect(s).toContain("There was some revising: 27 characters deleted for every 100 added.");
+    expect(s[s.length - 1]).toBe("Breadcrumb found nothing that needs a question.");
   });
 
   it("names the pastes, the day they arrived, and the open question", () => {
     const s = describeProcess(samples["external-paste"]!, fmt);
-    expect(s).toContain("56% of the text was pasted from elsewhere on 2026-11-19, in 2 passages.");
-    expect(s).toContain("Those passages are almost unchanged since.");
-    expect(s[s.length - 1]).toBe("One question to review about paragraph 2.");
+    expect(s).toContain("56% of the text was pasted in from somewhere else on 2026-11-19, in 2 chunks.");
+    expect(s).toContain("Those chunks have barely been changed since.");
+    expect(s[s.length - 1]).toBe("Breadcrumb found one question a reviewer might ask, about paragraph 2. See Questions below.");
   });
 
   it("accounts for the rest of the text when little was typed, as shares of the whole", () => {
     const s = describeProcess(samples["dictation-user"]!, fmt);
     expect(s).toContain("31% of the text was typed in this Doc.");
-    expect(s).toContain("51% has a comment from the writer and 18% was entered all at once.");
+    expect(s).toContain("51% has a comment from the writer and 18% came from dictation or a text expander.");
   });
 
   it("says one session plainly", () => {
-    expect(describeProcess(typed("A short note, typed at once."), fmt)[0]).toBe("6 words, written in one session on 2026-11-18, with 9 min of active writing.");
+    expect(describeProcess(typed("A short note, typed at once."), fmt)[0]).toBe("This Doc has 6 words, written in one sitting on 2026-11-18, with 9 min of writing time, not counting breaks.");
   });
 });
 
@@ -74,7 +74,7 @@ describe("paragraph by paragraph", () => {
   it("tags a mixed passage with its main source and share, and names the next source in the line", () => {
     const p = passageMap(samples["dictation-user"]!).passages[2]!;
     const trait = passageTrait(p)!;
-    expect(trait.label).toBe("All at once");
+    expect(trait.label).toBe("Dictation");
     expect(trait.share).toBeLessThan(0.95);
     expect(passageLine(p, fmt)).toBe("20% typed · 1 session, 2026-11-18");
   });

@@ -4,18 +4,18 @@ import type { Annotation } from "@breadcrumb/protocol";
 export type SourceKey = SpanSource | "annotated";
 
 export const SOURCE_INFO: Record<SourceKey, { label: string; hint: string }> = {
-  typed: { label: "Typed", hint: "Text typed on a keyboard, one character at a time." },
+  typed: { label: "Typed", hint: "Text typed in this Doc, one letter at a time." },
   dictation: { label: "Dictated", hint: "Text entered with the Breadcrumb dictation button." },
   burst: {
-    label: "Entered all at once",
-    hint: "Several words that arrived at one time, without a paste. Examples are computer dictation and text expanders.",
+    label: "Dictation or text expander",
+    hint: "Several words that appeared at once without a paste, for example from your computer's dictation or a text expander.",
   },
   ime: { label: "Input method", hint: "Text composed with an input method (IME), for example for Chinese, Japanese or accented letters." },
   autocorrect: { label: "Autocorrect", hint: "Text from a spellcheck or autocorrect replacement." },
   replace: { label: "Find-and-replace text", hint: "Text entered in find and replace." },
   block: {
-    label: "Added in one block",
-    hint: "Several words that arrived at one time. The edit history does not show how. It can be a paste, voice typing, an accepted suggestion or text from a different app.",
+    label: "Added all at once",
+    hint: "Several words that appeared in a single edit instead of being typed letter by letter. Google's edit history does not say how. It can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in a different app.",
   },
   "paste-internal": { label: "Moved within draft", hint: "Text copied from one part of this draft and pasted into a different part." },
   "paste-external": { label: "Pasted from elsewhere", hint: "Text pasted or dragged into this draft from a different document or app." },

@@ -149,9 +149,9 @@ function paragraphsAround(text: string, from: number, to: number): { from: numbe
 }
 
 const LEDGER_LABEL: Record<PasteEntry["src"], { title: string; short: string; suggested: Annotation["kind"] }> = {
-  "paste-external": { title: "Pasted from elsewhere", short: "From elsewhere", suggested: "quotation" },
-  "paste-internal": { title: "Moved within draft", short: "Moved", suggested: "my-own-notes" },
-  block: { title: "Added in one block", short: "One block", suggested: "my-own-notes" },
+  "paste-external": { title: "Pasted from elsewhere", short: "Pasted", suggested: "quotation" },
+  "paste-internal": { title: "Moved within the draft", short: "Moved", suggested: "my-own-notes" },
+  block: { title: "Added all at once", short: "All at once", suggested: "my-own-notes" },
 };
 
 /** Wraps an excerpt in quotation marks, unless it already starts with one (a pasted quotation, say). */
@@ -162,9 +162,9 @@ function quoted(text: string): string {
 /** The card's own tip: what a row is, what each group means, and what a click does. */
 function ledgerTip(writer: boolean): TipContent {
   return [
-    "Each row is a passage that arrived in one edit: a paste, a move inside the Doc, or a block of 100 or more characters. Typed text is not here.",
-    "A “One block” row may not be a paste: it can also be voice typing, Smart Compose or an accepted suggestion.",
-    "Unedited: 90% or more is still as it arrived. Revised or deleted: the writer rewrote or deleted some or all of it after it arrived. For these rows, the line under the text tells what is in the Doc now.",
+    "Each row is a chunk of text that appeared in a single edit: a paste, a move inside the Doc, or 100 or more characters added all at once. Typed text is not listed.",
+    "An “All at once” row is not necessarily a paste. It can also be voice typing, Smart Compose, an accepted suggestion, or text written in another app.",
+    "Not changed since: 90% or more is still as it arrived. Changed or deleted since: the writer rewrote or deleted some or all of it later. For these rows, the line under the text says what is in the Doc now.",
     writer
       ? "Click a row to see its text in the Doc. Add a comment to tell your reviewer where the text came from."
       : "Click a row to see its text in the Doc.",
@@ -184,16 +184,16 @@ const OUTCOME_PREVIEW: Record<Outcome, number> = { unedited: 8, changed: 6 };
 const KIND_TIP: Record<PasteEntry["src"], TipContent> = {
   "paste-external": [
     "Pasted from elsewhere.",
-    "Breadcrumb saw this paste on the writer's computer while the Doc was open. The text was not in the Doc before.",
+    "Breadcrumb saw this paste happen on the writer's computer while the Doc was open. The text was not in the Doc before.",
   ],
   "paste-internal": [
     "Moved within the draft.",
     "This text was already in the Doc, or the writer deleted it from the Doc earlier. The writer probably cut and pasted it, or copied it, inside the Doc.",
   ],
   block: [
-    "Added in one block.",
-    "100 or more characters arrived in one edit, and the edit history does not show how.",
-    "It can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in a different app. Breadcrumb says “pasted” only when it saw the paste.",
+    "Added all at once.",
+    "100 or more characters appeared in a single edit, and Google's edit history does not say how.",
+    "It can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in a different app. Breadcrumb says “pasted” only when it saw the paste happen.",
   ],
 };
 
@@ -325,21 +325,24 @@ function Ledger({
   return (
     <div className="card">
       <TipHeading className="card-title" tip={ledgerTip(Boolean(onAnnotate))} label="About this list">
-        Pasted text
+        Text that wasn't typed
       </TipHeading>
-      <p className="card-lead">Text that arrived in one edit instead of being typed, and what the writer did with it after.</p>
+      <p className="card-lead">
+        Each row is a chunk of text that appeared in a single edit: pasted in, moved from another part of the Doc, or added all at once. The list
+        also shows whether the writer changed it afterwards. Typed text is not listed.
+      </p>
       {ledger.length === 0 ? (
-        <p className="muted">Nothing was pasted.</p>
+        <p className="muted">None. All of the text was typed in the Doc.</p>
       ) : (
         <>
           <table className="data-table ledger">
-            <caption className="sr-only">Pasted text, grouped by what the writer did with it after</caption>
+            <caption className="sr-only">Text that wasn't typed, grouped by whether the writer changed it afterwards</caption>
             <thead>
               <tr>
-                <th scope="col">Arrived</th>
-                <th scope="col">What</th>
+                <th scope="col">When</th>
+                <th scope="col">Text</th>
                 <th scope="col" className="num">
-                  <Term tip={KEPT_TIP}>Kept</Term>
+                  <Term tip={KEPT_TIP}>Still in Doc</Term>
                 </th>
               </tr>
             </thead>
@@ -410,7 +413,7 @@ function DocMap({ analysis, outline, locate }: { analysis: Analysis; outline: re
   const total = analysis.text.length;
   return (
     <div className="doc-map">
-      <h4 className="doc-map-title">Text sources by {unit}</h4>
+      <h4 className="doc-map-title">The same, {unit} by {unit}</h4>
       <ol
         className={
           unit === "section" ? "doc-map-rows is-sections" : map.passages.some((p) => p.role) ? "doc-map-rows has-words" : "doc-map-rows"
@@ -570,8 +573,8 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
           reviewer={reviewer}
           playhead={playhead}
           extra={
-            <Term tip="The number of characters deleted for each 100 characters added.">
-              {Math.round(rhythm.deletionRatio * 100)} characters deleted per 100 added
+            <Term tip="How much the writer revised: the number of characters deleted for each 100 characters added.">
+              {plural(Math.round(rhythm.deletionRatio * 100), "character")} deleted per 100 added
             </Term>
           }
         />
@@ -605,6 +608,11 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
           >
             {reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}
           </TipHeading>
+          <p className="card-lead">
+            {reviewer
+              ? "Places where the edit history shows what happened but not why. Only the writer can explain them."
+              : "Places where the edit history shows what happened but not why. Add a comment to explain them before a reviewer asks."}
+          </p>
           <ul className="prompt-list">
             {prompts.map((p) => {
               const pasteSeq = p.rule === "large-external-paste" || p.rule === "large-block" ? Number(p.id.split(":")[1]) : null;
@@ -627,7 +635,8 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
       )}
 
       <div className="card" data-tour="sources">
-        <h3 className="card-title">Text sources</h3>
+        <h3 className="card-title">Where the text came from</h3>
+        <p className="card-lead">How each part of the text got into the Doc: typed letter by letter, or added in larger pieces.</p>
         <div className="composition-bar" aria-hidden="true">
           {groups.map((g) => (
             <span key={g.key} className={`seg-${g.key}`} style={{ flexGrow: g.chars }} />
@@ -644,6 +653,12 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
             </li>
           ))}
         </ul>
+        {groups.some((g) => g.key === "block") && (
+          <p className="card-note">
+            “Added all at once” means a chunk of text appeared in a single edit. Google's edit history doesn't say how. It can be a paste, but it
+            can also be voice typing, Smart Compose, an accepted suggestion, or text written in another app.
+          </p>
+        )}
         <DocMap analysis={analysis} outline={outline} locate={pointer} />
       </div>
 
@@ -655,12 +670,13 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
           tip="A new session starts after a break of 10 minutes or more."
           end={
             <Term tip={["The time spent writing.", "Breadcrumb does not count pauses of 2 minutes or more."]}>
-              {formatDuration(pacing.totalActiveMs)} active
+              {formatDuration(pacing.totalActiveMs)} of writing
             </Term>
           }
         >
           Sessions
         </TipHeading>
+        <p className="card-lead">A session is one sitting. A break of 10 minutes or more starts a new session.</p>
         <WritingDays sessions={pacing.sessions} />
         <ol className="session-list">
           {sessions.map((s) => {
@@ -670,7 +686,7 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
             const target: AnnotationTarget = {
               seqs,
               title: `Session ${s.index + 1}`,
-              detail: `${formatDateTime(s.start)}, ${formatDuration(s.activeMs ?? 0)} active`,
+              detail: `${formatDateTime(s.start)}, ${formatDuration(s.activeMs ?? 0)} of writing`,
               suggested: "assistive-tool",
               ...(existing ? { existing } : {}),
             };
@@ -684,9 +700,9 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
                   <span>
                     {formatTime(s.start)}–{formatTime(s.end)}
                   </span>
-                  <span>{formatDuration(s.activeMs ?? 0)} active</span>
+                  <span>{formatDuration(s.activeMs ?? 0)} of writing</span>
                   <span>
-                    +{formatNumber(s.added)} −{formatNumber(s.deleted)}
+                    {plural(s.added, "character")} added, {formatNumber(s.deleted)} deleted
                   </span>
                 </div>
                 {existing ? (

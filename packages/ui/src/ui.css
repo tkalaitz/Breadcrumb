@@ -287,6 +287,12 @@ h3 {
 .card-more {
   margin-top: 10px;
 }
+/* A short explanation of a term, where the reader meets it. */
+.card > .card-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--text-2);
+}
 
 .prompt-list {
   list-style: none;

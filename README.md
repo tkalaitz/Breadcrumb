@@ -74,27 +74,27 @@ The parts of the panel, from top to bottom:
 
 | Part | What it shows |
 | --- | --- |
-| Summary | A few sentences on when the Doc was written, how much at a time, and where the text came from. |
+| Summary | A few sentences on when the Doc was written, in how many sittings, and how the text got into the Doc. |
 | Word count over time | A line chart of the number of words in the draft. Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions. A date under the chart marks the first session of that day. |
-| Replay | The draft played back one edit at a time, around the place being written. The newest text is marked in the colors below. Drag the slider or click **Play**. An orange dot on the slider marks each paste or block of 40 words or more: click it to go there. To read the whole draft at that moment, click **Open full draft**. A line on the word-count chart marks the same moment. |
+| Replay | The draft played back one edit at a time, around the place being written. The newest text is marked in the colors below. Drag the slider or click **Play**. An orange dot on the slider marks each moment when 40 or more words appeared at once: click it to go there. To read the whole draft at that moment, click **Open full draft**. A line on the word-count chart marks the same moment. |
 | Who wrote this | Each account's share of the added text. Appears only when more than one account edited the Doc. |
 | Questions | Places where the edit history shows what happened, but not why, such as a long paste. Only the writer can answer them. A question about many passages lists them when you click **Show the passages**. |
-| Text sources | The share of the text that the writer typed, pasted, or added in one block. **Text sources by section** shows the same mix for each section, from the top of the Doc. A Doc with fewer than two headings shows it for each paragraph. The title, a table of contents, and a heading with no text under it show as thin bars. Breadcrumb finds titles and headings from the paragraph styles in Google Docs, such as **Title** and **Heading 1**. |
-| Pasted text | Text that arrived in one edit, with its size in words, in two groups: **Pasted and unedited**, and **Pasted and revised or deleted**. In the second group, each row tells what is in the Doc now: the revised text, what the writer wrote in place of deleted text, or nothing. |
-| Sessions | The characters added and deleted on each day, and the list of writing sessions. A new session starts after a break of 10 minutes or more. |
+| Where the text came from | The share of the text that the writer typed, pasted, or added all at once. A note under the bar explains what "added all at once" means. **The same, section by section** shows the same mix for each section, from the top of the Doc. A Doc with fewer than two headings shows it for each paragraph. The title, a table of contents, and a heading with no text under it show as thin bars. Breadcrumb finds titles and headings from the paragraph styles in Google Docs, such as **Title** and **Heading 1**. |
+| Text that wasn't typed | Each chunk of text that appeared in a single edit (a paste, a move inside the Doc, or text added all at once), with its size in words, in two groups: **Not changed since**, and **Changed or deleted since**. **Still in Doc** is how much of the chunk the writer kept. In the second group, each row tells what is in the Doc now: the revised text, what the writer wrote in place of deleted text, or nothing. |
+| Sessions | The characters added and deleted on each day, and the list of writing sessions. A session is one sitting: a break of 10 minutes or more starts a new one. |
 
 | Color | Meaning |
 | --- | --- |
 | Mint | Text that the writer typed. |
-| Yellow | Text that arrived in one edit. Solid yellow is text that Breadcrumb saw pasted. Pale yellow is a block of unknown origin. |
+| Yellow | Text that appeared all at once. Solid yellow is text that Breadcrumb saw pasted. Pale yellow is text whose origin Breadcrumb doesn't know. |
 | Orange | A question to ask, or a place in the replay to ask about. |
 
-Click a question, a passage under a question, a bar in **Text sources by section**, or a row in **Pasted text** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. To save the whole analysis as a PDF, click **Export report**.
+Click a question, a passage under a question, a bar in **The same, section by section**, or a row in **Text that wasn't typed** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. To save the whole analysis as a PDF, click **Export report**.
 
 ### What Breadcrumb can't tell
 
-- The edit history records what changed and when, but not where text came from. A large block can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in another app. Breadcrumb labels all of these **Added in one block**.
-- Breadcrumb labels text **Pasted from elsewhere** only when it saw the paste on the writer's computer while the Doc was open. Only the writer sees this label. Reviewers see the same text as **Added in one block**.
+- The edit history records what changed and when, but not where text came from. When a large chunk of text appears in a single edit, it can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in another app. Breadcrumb labels all of these **Added all at once**.
+- Breadcrumb labels text **Pasted from elsewhere** only when it saw the paste on the writer's computer while the Doc was open. Only the writer sees this label. Reviewers see the same text as **Added all at once**.
 - Breadcrumb reads an internal Google Docs feature that Google doesn't document. If Google changes it, Breadcrumb can stop working until it's updated.
 
 ## Your data

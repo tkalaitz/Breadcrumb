@@ -21,12 +21,12 @@ export const TOUR: Record<Perspective, TourStep[]> = {
     {
       target: "questions",
       title: "Questions a reviewer might ask",
-      body: "These point at places that a reviewer may ask about. Click one to see the passage in the Doc. Add a comment to explain it.",
+      body: "Places where the edit history shows what happened but not why, such as a long paste. Click one to see the passage in the Doc. Add a comment to explain it.",
     },
     {
       target: "sources",
       title: "Where the text came from",
-      body: "The bar shows how much of the text you typed and how much arrived in one edit. The bars under it show the same for each paragraph. Click a bar to see that paragraph.",
+      body: "The bar shows how much of the text you typed and how much appeared all at once, for example from a paste. The bars under it show the same for each part of the Doc. Click a bar to see that part.",
     },
     {
       target: "view-as",
@@ -68,7 +68,7 @@ export const TOUR: Record<Perspective, TourStep[]> = {
     {
       target: "sources",
       title: "Where the text came from",
-      body: "The bar shows how much of the text the writer typed and how much arrived in one edit. The bars under it show the same for each paragraph. Click a bar to see that paragraph.",
+      body: "The bar shows how much of the text the writer typed and how much appeared all at once, for example from a paste. The bars under it show the same for each part of the Doc. Click a bar to see that part.",
     },
     {
       target: "export",
