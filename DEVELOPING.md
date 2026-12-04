@@ -4,7 +4,7 @@ Breadcrumb is a Chrome extension for Google Docs, built from a few TypeScript pa
 
 ## Status
 
-Done: M1 (protocol + analytics) and the Google Docs extension, with writer and reviewer views. Sealing a verifiable record from the extension is next.
+Done: M1 (protocol + analytics) and the Google Docs extension. Sealing a verifiable record from the extension is next.
 
 Breadcrumb started as a standalone web editor (M2). It was removed on 2026-11-24, since writers shouldn't have to leave Google Docs. Its last version is in the git history (commit `4b7fd83`).
 

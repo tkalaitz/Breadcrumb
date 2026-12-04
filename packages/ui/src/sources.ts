@@ -18,7 +18,10 @@ export const SOURCE_INFO: Record<SourceKey, { label: string; hint: string }> = {
     hint: "Several words that appeared in a single edit instead of being typed letter by letter. Google's edit history does not say how. It can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in a different app.",
   },
   "paste-internal": { label: "Moved within draft", hint: "Text copied from one part of this draft and pasted into a different part." },
-  "paste-external": { label: "Pasted from elsewhere", hint: "Text pasted or dragged into this draft from a different document or app." },
+  "paste-external": {
+    label: "Pasted from elsewhere",
+    hint: "Text pasted or dragged into this draft from a different document or app. Breadcrumb saw the paste on this computer, so Breadcrumb on other computers shows this text as “Added all at once”.",
+  },
   annotated: { label: "Commented", hint: "Text the writer commented on, for example a quotation or text from an assistive tool." },
   undo: { label: "Undo", hint: "Text restored by undo." },
   redo: { label: "Redo", hint: "Text restored by redo." },

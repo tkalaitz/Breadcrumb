@@ -118,7 +118,7 @@ const LONG_SECTIONS: [string, string][] = [
 /** Serves the simulated Doc through the same interface the real extension uses, with a little latency. */
 export function fixtureBridge(): Bridge {
   const doc = buildFixture();
-  // ?as=reviewer shows the reviewer's view; ?as=no-access shows what someone without edit access gets.
+  // ?as=reviewer is a reviewer's browser (another account, no live pastes); ?as=no-access is someone without edit access.
   const as = new URLSearchParams(location.search).get("as");
   const signedInUser = as === "reviewer" || as === "no-access" ? REVIEWER : WRITER;
   const access = as === "no-access" ? "no-history" : "history";

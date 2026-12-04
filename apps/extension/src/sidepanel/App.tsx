@@ -9,10 +9,7 @@ import {
   orderedTabs,
   outlineOf,
   type Outline,
-  perspectiveFor,
-  signedInShare,
   type ImportState,
-  type Perspective,
   type TabState,
 } from "@breadcrumb/gdocs";
 import type { Annotation } from "@breadcrumb/protocol";
@@ -37,18 +34,15 @@ import {
   loadAnnotations,
   loadImport,
   loadTourSeen,
-  loadViewAs,
   saveAnnotations,
   saveImport,
   saveTourSeen,
-  saveViewAs,
   sweepImports,
 } from "./store";
 import { usePointer } from "./pointer";
 import { Tour } from "./Tour";
 import { TOUR } from "./tourSteps";
 import { InviteReviewer } from "./InviteReviewer";
-import { ViewAsSwitch } from "./ViewAsSwitch";
 
 const CHUNK = 500;
 const POLL_MS = 8_000;
@@ -233,18 +227,6 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
     if (tab) void saveAnnotations(info.docId, tab.id, next);
   };
 
-  const automatic = perspectiveFor(state, tab, info.signedInUser);
-  const [chosenView, setChosenView] = useState<Perspective | null>(null);
-  useEffect(() => {
-    setChosenView(null);
-    if (tab) void loadViewAs(info.docId, tab.id).then(setChosenView);
-  }, [info.docId, tab?.id]);
-  const chooseView = (value: Perspective | null) => {
-    setChosenView(value);
-    if (tab) void saveViewAs(info.docId, tab.id, value);
-  };
-  const perspective = chosenView ?? automatic;
-  const reviewer = perspective === "reviewer";
   const reading = sync.phase === "reading";
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   // The outline is read with the analysis, so its positions belong to the same text.
@@ -260,20 +242,18 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
     return () => clearTimeout(id);
   }, [tab, version, annotations, reading]);
 
-  // The tour plays once per view in this browser, the first time a Doc's analysis is on screen. ?tour plays it anyway.
-  const [touring, setTouring] = useState<Perspective | null>(null);
+  // The tour plays once in this browser, the first time a Doc's analysis is on screen. ?tour plays it anyway.
+  const [touring, setTouring] = useState(false);
   const tourChecked = useRef(false);
   useEffect(() => {
     if (!analysis || reading || tourChecked.current) return;
     tourChecked.current = true;
-    if (new URLSearchParams(location.search).has("tour")) setTouring(perspective);
-    else void loadTourSeen(perspective).then((seen) => !seen && setTouring(perspective));
-  }, [analysis, reading, perspective]);
+    if (new URLSearchParams(location.search).has("tour")) setTouring(true);
+    else void loadTourSeen().then((seen) => !seen && setTouring(true));
+  }, [analysis, reading]);
   const endTour = useCallback(() => {
-    setTouring((was) => {
-      if (was) void saveTourSeen(was);
-      return null;
-    });
+    setTouring(false);
+    void saveTourSeen();
   }, []);
 
   // The report rebuilds this view from the history cached in this browser, as pages ready to save as a PDF.
@@ -282,7 +262,6 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
     const q = new URLSearchParams({
       doc: info.docId,
       tab: tab.id,
-      as: perspective,
       title: info.title,
       user: info.signedInUser ?? "",
       signals: String(state.usedSignals.length),
@@ -297,7 +276,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
           <button type="button" className="button button-small" onClick={exportReport} disabled={!analysis || reading} data-tour="export">
             Export report
           </button>
-          <button type="button" className="info-tip sp-help" onClick={() => setTouring(perspective)} disabled={!analysis} aria-label="Show the tour">
+          <button type="button" className="info-tip sp-help" onClick={() => setTouring(true)} disabled={!analysis} aria-label="Show the tour">
             <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
               <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.3" />
               <path
@@ -316,12 +295,12 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
       <div className="sp-doc">
         <h1 className="sp-title">{info.title || "Untitled document"}</h1>
         <SyncLine sync={sync} revisions={state.lastRevision} onRetry={onRetry} />
-        {!reviewer && <InviteReviewer bridge={bridge} tabId={view.tabId} />}
+        <InviteReviewer bridge={bridge} tabId={view.tabId} />
       </div>
 
-      {/* One row of controls: which Docs tab, and whose view. */}
-      <div className={tabs.length > 1 ? "sp-controls sp-controls-2" : "sp-controls"}>
-        {tabs.length > 1 && (
+      {/* Which Docs tab, when the Doc has more than one. */}
+      {tabs.length > 1 && (
+        <div className="sp-controls">
           <label className="field sp-tab-select">
             <span>Docs tab</span>
             <select value={tab?.id} onChange={(e) => setChosenTab(e.target.value)}>
@@ -332,41 +311,19 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
               ))}
             </select>
           </label>
-        )}
-
-        {tab && (
-          <ViewAsSwitch
-            value={perspective}
-            automatic={automatic}
-            chosen={chosenView !== null && chosenView !== automatic}
-            share={signedInShare(state, tab, info.signedInUser)}
-            scope={scope}
-            onChange={chooseView}
-          />
-        )}
-      </div>
+        </div>
+      )}
 
       {reading && !analysis ? null : (
         <ProcessPanel
           analysis={analysis}
           outline={outline}
-          annotations={reviewer ? [] : annotations}
-          perspective={perspective}
-          about={reviewer ? REVIEWER_ABOUT : writerAbout(state.usedSignals.length)}
-          badge={
-            reviewer && (
-              <span className="pill" data-tour="badge">
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                  <path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                From Google Docs
-              </span>
-            )
-          }
+          annotations={annotations}
+          about={about(state.usedSignals.length)}
           locate={pointer.locate}
-          {...(reviewer ? {} : { onAnnotate: setAnnotating })}
+          onAnnotate={setAnnotating}
         >
-          {tab && <Contributors state={state} tab={tab} signedInUser={info.signedInUser} reviewer={reviewer} scope={scope} />}
+          {tab && <Contributors state={state} tab={tab} signedInUser={info.signedInUser} scope={scope} />}
         </ProcessPanel>
       )}
 
@@ -377,7 +334,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
 
       <AnnotationDialog
         target={annotating}
-        about={["Breadcrumb saves this comment in this browser.", "For now, reviewers do not see it."]}
+        about={["Breadcrumb saves this comment in this browser.", "For now, no one else sees it."]}
         onSave={(a) => updateAnnotations([...annotations.filter((x) => x.id !== a.id), a])}
         onRemove={(id) => updateAnnotations(annotations.filter((x) => x.id !== id))}
         onClose={() => setAnnotating(null)}
@@ -385,26 +342,23 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
 
       <CacheNote docId={info.docId} />
 
-      {touring && analysis && <Tour key={touring} steps={TOUR[touring]} onClose={endTour} />}
+      {touring && analysis && <Tour steps={TOUR} onClose={endTour} />}
     </Shell>
   );
 }
 
-function writerAbout(livePastes: number): TipContent {
+function about(livePastes: number): TipContent {
   return [
-    "Breadcrumb builds this view from the edit history of this Doc.",
-    "Each person who can edit the Doc can see this view with Breadcrumb. These people can also open Version history in Google Docs.",
+    "Breadcrumb builds this from the Doc's edit history, which comes from Google's servers.",
+    "Everyone who can edit the Doc sees the same history in Breadcrumb, and in Version history in Google Docs.",
     ...(livePastes > 0
-      ? ["Breadcrumb labels the pastes that it recorded on this computer. Only you see these labels for now. Reviewers see the same text as “Added all at once”."]
+      ? [
+          `Breadcrumb also saw ${plural(livePastes, "paste")} on this computer while the Doc was open, and labels that text “Pasted from elsewhere”. Only this computer knows about these pastes, so Breadcrumb on other computers shows that text as “Added all at once”.`,
+        ]
       : []),
+    "Comments added in Breadcrumb stay in this browser. For now, no one else sees them.",
   ];
 }
-
-const REVIEWER_ABOUT: TipContent = [
-  "This edit history comes from Google servers, not from the writer's computer.",
-  "You can see it because you can edit this Doc. The writer sees the same edit history.",
-  "For now, reviewers do not see the comments that the writer adds in Breadcrumb.",
-];
 
 const PRIVACY: TipContent = [
   "Breadcrumb uses your Google account to read the edit history of a Doc from Google.",
@@ -440,21 +394,19 @@ function Contributors({
   state,
   tab,
   signedInUser,
-  reviewer,
   scope,
 }: {
   state: ImportState;
   tab: TabState;
   signedInUser: string | null;
-  reviewer: boolean;
   scope: "tab" | "Doc";
 }) {
   const parts = contributions(state, tab);
   if (parts.length < 2) return null;
-  // "The writer" always means whoever added the most text; the signed-in account is always "You".
+  // The signed-in account is always "You"; otherwise whoever added the most text is "The writer".
   const label = (author: string) => {
     if (author === signedInUser) return "You";
-    if (reviewer && author === parts[0]!.author) return "The writer";
+    if (author === parts[0]!.author) return "The writer";
     return `Account ${state.authors.indexOf(author) + 1}`;
   };
   return (

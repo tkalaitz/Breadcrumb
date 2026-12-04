@@ -50,23 +50,23 @@ The first time that you open Breadcrumb, a short tour points at each part of the
 
 If the panel says that you need edit access, ask the Doc's owner to share the Doc with you as an Editor.
 
-### Writer and reviewer views
+### Writers and reviewers see the same panel
 
-Breadcrumb chooses a view from who wrote the text. If you added most of the text, or at least 20% of it, you see the writer's view. Otherwise, you see the reviewer's view. Both views show the same data. To change the view, use **View as** at the top of the panel.
+Everyone who can edit the Doc sees the same panel, from the same edit history. Two things depend on the computer:
 
-- **Writer's view:** you can add a comment to a paste, a block, or a session to explain it. For example: "These are my own notes from another file." Comments stay in your browser, and reviewers don't see them yet.
-- **Reviewer's view:** read-only, and marked **From Google Docs**, because the history comes from Google's servers, not from the writer's computer.
+- **Pastes.** Breadcrumb labels text **Pasted from elsewhere** only when it saw the paste on this computer while the Doc was open. Other computers show the same text as **Added all at once**.
+- **Comments.** Anyone can add a comment to a paste, a chunk of text, or a session to explain it. For example: "These are my own notes from another file." Comments stay in the browser where you wrote them. For now, no one else sees them.
 
 ### Invite a reviewer
 
 A reviewer needs Editor access to the Doc, because Google shows the edit history only to editors. Editors can also change the Doc.
 
-1. In the writer's view, click **Invite a reviewer** under the title of the Doc. Breadcrumb opens the Share box of the Doc.
+1. Click **Invite a reviewer** under the title of the Doc. Breadcrumb opens the Share box of the Doc.
 2. Type the email address of your reviewer.
 3. Set their access to **Editor**.
 4. Click **Send**.
 
-Your reviewer then installs Breadcrumb and opens the Doc. Breadcrumb shows them the reviewer's view. Breadcrumb never shares anything itself: you choose who gets access in the Share box of Google Docs.
+Your reviewer then installs Breadcrumb and opens the Doc. Breadcrumb shows them the same edit history. Breadcrumb never shares anything itself: you choose who gets access in the Share box of Google Docs.
 
 ## What the panel shows
 
@@ -94,7 +94,7 @@ Click a question, a passage under a question, a bar in **The same, section by se
 ### What Breadcrumb can't tell
 
 - The edit history records what changed and when, but not where text came from. When a large chunk of text appears in a single edit, it can be a paste, voice typing, Smart Compose, an accepted suggestion, or text written in another app. Breadcrumb labels all of these **Added all at once**.
-- Breadcrumb labels text **Pasted from elsewhere** only when it saw the paste on the writer's computer while the Doc was open. Only the writer sees this label. Reviewers see the same text as **Added all at once**.
+- Breadcrumb labels text **Pasted from elsewhere** only when it saw the paste on this computer while the Doc was open. Other computers, such as a reviewer's, show the same text as **Added all at once**.
 - Breadcrumb reads an internal Google Docs feature that Google doesn't document. If Google changes it, Breadcrumb can stop working until it's updated.
 
 ## Your data
@@ -103,7 +103,7 @@ Breadcrumb sends no data to any server except Google Docs, and it has no server 
 
 - **What it reads:** the edit history of the Doc that is open, from Google Docs, with your own Google account. It can see only Docs that you can already edit.
 - **What it keeps:** a copy of each Doc's converted history, and your comments, stored in this browser on this computer. The copy of a Doc's history stays for 14 days after you last open the Doc. To delete it sooner, click **Forget it now** at the bottom of the panel. Your comments stay until you delete them.
-- **What it notes while a Doc is open:** pastes, drops, and input-method events, kept as fingerprints of the text, never the text itself. These notes let the writer's view label a paste as **Pasted from elsewhere**.
+- **What it notes while a Doc is open:** pastes, drops, and input-method events, kept as fingerprints of the text, never the text itself. These notes let Breadcrumb on that computer label a paste as **Pasted from elsewhere**.
 - **What Chrome asks you to allow:** the side panel, storage in the browser, and access to pages on `docs.google.com/document`.
 
 When you remove Breadcrumb, Chrome deletes everything that it stored.

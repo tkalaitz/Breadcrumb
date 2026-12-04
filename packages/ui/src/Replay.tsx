@@ -14,7 +14,7 @@ const PLAY_MS = 45_000;
 /** How the replay marks recent text: the hues of the text-sources chart. */
 type Tone = "typed" | "paste" | "block" | "other";
 
-function toneOf(src: Source, reviewer: boolean): Tone {
+function toneOf(src: Source): Tone {
   switch (src) {
     case "typed":
     case "dictation":
@@ -22,8 +22,8 @@ function toneOf(src: Source, reviewer: boolean): Tone {
     case "autocorrect":
       return "typed";
     case "paste-external":
-      // Only the writer's view knows a paste was seen; a reviewer sees it as a block, as everywhere else.
-      return reviewer ? "block" : "paste";
+      // A paste this computer saw. Other computers have that text as a block.
+      return "paste";
     case "block":
     case "burst":
       return "block";
@@ -33,7 +33,7 @@ function toneOf(src: Source, reviewer: boolean): Tone {
 }
 
 /** One line on what a step did, in the panel's words. */
-function describeStep(src: Source, ins: string, del: number, reviewer: boolean): string {
+function describeStep(src: Source, ins: string, del: number): string {
   const words = countWords(ins);
   const amount = words > 1 ? plural(words, "word") : plural(ins.length, "character");
   const deleted = del ? `Deleted ${plural(del, "character")}` : "";
@@ -41,7 +41,7 @@ function describeStep(src: Source, ins: string, del: number, reviewer: boolean):
   const added = (() => {
     switch (src) {
       case "paste-external":
-        return reviewer ? `Added ${amount} all at once` : `Pasted ${amount} from elsewhere`;
+        return `Pasted ${amount} from elsewhere`;
       case "block":
       case "burst":
         return `Added ${amount} all at once`;
@@ -85,7 +85,7 @@ function windowAround(text: string, focus: number): { from: number; to: number }
 }
 
 /** The window's text, cut at the marks and at the writing point. */
-function pieces(text: string, from: number, to: number, marks: readonly ReplayMark[], caret: number, reviewer: boolean): ReactNode[] {
+function pieces(text: string, from: number, to: number, marks: readonly ReplayMark[], caret: number): ReactNode[] {
   const cuts = new Set([from, to, caret]);
   for (const m of marks) {
     if (m.to > from && m.from < to) {
@@ -104,7 +104,7 @@ function pieces(text: string, from: number, to: number, marks: readonly ReplayMa
     const chunk = text.slice(at, next);
     out.push(
       mark ? (
-        <mark key={at} className={`replay-mark is-${toneOf(mark.src, reviewer)}${mark.age === 0 ? " is-latest" : ""}`}>
+        <mark key={at} className={`replay-mark is-${toneOf(mark.src)}${mark.age === 0 ? " is-latest" : ""}`}>
           {chunk}
         </mark>
       ) : (
@@ -122,7 +122,6 @@ interface Props {
   onSeek: (at: number) => void;
   playing: boolean;
   onPlaying: (playing: boolean) => void;
-  reviewer: boolean;
   /** When each session started, by index. */
   sessionStart: (index: number) => number;
   sessionCount: number;
@@ -132,7 +131,7 @@ interface Props {
  * The draft played back edit by edit from the edit history, around the place being written. Recent text is marked in
  * the colours of the text-sources chart. The position also shows as a line on the word-count chart.
  */
-export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, sessionStart, sessionCount }: Props) {
+export function ReplayCard({ replay, at, onSeek, playing, onPlaying, sessionStart, sessionCount }: Props) {
   const last = replay.length - 1;
   const text = replay.textAt(at);
   const step = at > 0 ? replay.steps[at - 1]! : null;
@@ -147,7 +146,7 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
   const where = step
     ? `Session ${step.session + 1} of ${sessionCount}, ${formatDateTime(step.event.t)}`
     : `Before the first edit, ${formatDateTime(sessionStart(0))}`;
-  const what = step ? describeStep(step.event.src, step.event.ins, step.event.del, reviewer) : "The Doc is empty.";
+  const what = step ? describeStep(step.event.src, step.event.ins, step.event.del) : "The Doc is empty.";
   const status = `${where}. ${plural(words, "word")}. ${what}.`;
 
   // Playing moves along the writing-time axis, so long stretches of typing take longer than one big paste.
@@ -241,7 +240,7 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
           aria-valuetext={status}
         />
         {spikes.map((k) => {
-          const label = `${plural(k.words, "word")} ${k.src === "paste-external" && !reviewer ? "pasted" : "added all at once"}, ${formatDateTime(replay.steps[k.at - 1]!.event.t)}`;
+          const label = `${plural(k.words, "word")} ${k.src === "paste-external" ? "pasted" : "added all at once"}, ${formatDateTime(replay.steps[k.at - 1]!.event.t)}`;
           return (
             <button
               key={k.at}
@@ -284,7 +283,7 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
       {whereLine}
       <div className="replay-text" ref={box} aria-hidden="true">
         {from > 0 && <span className="replay-elided">…</span>}
-        {text.length ? pieces(text, from, to, marks, caret, reviewer) : <span className="replay-caret" />}
+        {text.length ? pieces(text, from, to, marks, caret) : <span className="replay-caret" />}
         {to < text.length && <span className="replay-elided">…</span>}
       </div>
       {whatLine}
@@ -294,7 +293,7 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, reviewer, s
         {whereLine}
         {/* The text is for reading; the slider's description says the same for a screen reader. */}
         <div className="replay-text replay-full" ref={full} tabIndex={0} aria-label={`The draft at this point: ${plural(words, "word")}`}>
-          {text.length ? pieces(text, 0, text.length, marks, caret, reviewer) : <span className="replay-caret" />}
+          {text.length ? pieces(text, 0, text.length, marks, caret) : <span className="replay-caret" />}
         </div>
         {whatLine}
         {controls}

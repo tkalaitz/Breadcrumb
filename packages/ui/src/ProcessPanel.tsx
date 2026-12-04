@@ -21,21 +21,15 @@ import {
 import { landmarksOf, type Landmark } from "./landmarks";
 import { Term, TipHeading, type TipContent } from "./Tooltip";
 
-export type Perspective = "writer" | "reviewer";
-
 interface Props {
   analysis: Analysis | null;
   /** The Doc's titles and headings from its paragraph styles, when known. Without them the map recognizes them by shape. */
   outline?: readonly OutlineEntry[];
   annotations: Annotation[];
-  /** Omit to show the panel read-only, for example to a reviewer. */
+  /** Omit to show the panel read-only. */
   onAnnotate?: (target: AnnotationTarget) => void;
-  /** Whose eyes: the writer's own process, or someone reviewing it. Changes wording, never the data. */
-  perspective?: Perspective;
   /** The tip beside the title: who can see this view and where its data comes from. */
   about: TipContent;
-  /** A short status at the end of the title row, for example where the data came from. */
-  badge?: ReactNode;
   /** Shown under the note, before the statistics. */
   children?: ReactNode;
   /** Lets questions and pastes point at their passage in the Doc. Omit where there's no Doc beside the panel. */
@@ -166,7 +160,7 @@ function ledgerTip(writer: boolean): TipContent {
     "An “All at once” row is not necessarily a paste. It can also be voice typing, Smart Compose, an accepted suggestion, or text written in another app.",
     "Not changed since: 90% or more is still as it arrived. Changed or deleted since: the writer rewrote or deleted some or all of it later. For these rows, the line under the text says what is in the Doc now.",
     writer
-      ? "Click a row to see its text in the Doc. Add a comment to tell your reviewer where the text came from."
+      ? "Click a row to see its text in the Doc. If you wrote this, add a comment to say where the text came from."
       : "Click a row to see its text in the Doc.",
   ];
 }
@@ -184,7 +178,8 @@ const OUTCOME_PREVIEW: Record<Outcome, number> = { unedited: 8, changed: 6 };
 const KIND_TIP: Record<PasteEntry["src"], TipContent> = {
   "paste-external": [
     "Pasted from elsewhere.",
-    "Breadcrumb saw this paste happen on the writer's computer while the Doc was open. The text was not in the Doc before.",
+    "Breadcrumb saw this paste happen on this computer while the Doc was open. The text was not in the Doc before.",
+    "Only this computer knows about the paste. Breadcrumb on other computers shows this text as “Added all at once”.",
   ],
   "paste-internal": [
     "Moved within the draft.",
@@ -470,15 +465,14 @@ function DocMap({ analysis, outline, locate }: { analysis: Analysis; outline: re
   );
 }
 
-export function ProcessPanel({ analysis, outline, annotations, onAnnotate, perspective = "writer", about, badge, children, locate }: Props) {
-  const reviewer = perspective === "reviewer";
+export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about, children, locate }: Props) {
   const [allSessions, setAllSessions] = useState(false);
   // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
   const replay = useMemo(() => (analysis ? new Replay(analysis.views) : null), [analysis?.views]);
   const [replayAt, setReplayAt] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const heading = (
-    <TipHeading as="h2" id="process-title" className="panel-title" tip={about} end={badge}>
+    <TipHeading as="h2" id="process-title" className="panel-title" tip={about}>
       Summary
     </TipHeading>
   );
@@ -570,7 +564,6 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
         </TipHeading>
         <DraftGrowth
           analysis={analysis}
-          reviewer={reviewer}
           playhead={playhead}
           extra={
             <Term tip="How much the writer revised: the number of characters deleted for each 100 characters added.">
@@ -587,7 +580,6 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
           onSeek={setReplayAt}
           playing={playing}
           onPlaying={setPlaying}
-          reviewer={reviewer}
           sessionStart={(i) => views[i]?.start ?? 0}
           sessionCount={views.length}
         />
@@ -600,19 +592,14 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, persp
           <TipHeading
             className="card-title"
             label="About these questions"
-            tip={
-              reviewer
-                ? ["Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text.", "Only the writer knows the answer, so ask them."]
-                : ["Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text.", "Your reviewer may ask the same thing. Add a comment to answer it before they ask."]
-            }
+            tip={[
+              "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large chunk of text added all at once.",
+              "Questions say “you” to the writer. A reviewer can ask them. The writer can add a comment to answer one before anyone asks.",
+            ]}
           >
-            {reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}
+            Questions for the writer
           </TipHeading>
-          <p className="card-lead">
-            {reviewer
-              ? "Places where the edit history shows what happened but not why. Only the writer can explain them."
-              : "Places where the edit history shows what happened but not why. Add a comment to explain them before a reviewer asks."}
-          </p>
+          <p className="card-lead">Places where the edit history shows what happened but not why. Only the writer can explain them.</p>
           <ul className="prompt-list">
             {prompts.map((p) => {
               const pasteSeq = p.rule === "large-external-paste" || p.rule === "large-block" ? Number(p.id.split(":")[1]) : null;

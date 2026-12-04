@@ -39,7 +39,7 @@ describe("the summary", () => {
     const s = describeProcess(samples["external-paste"]!, fmt);
     expect(s).toContain("56% of the text was pasted in from somewhere else on 2026-11-19, in 2 chunks.");
     expect(s).toContain("Those chunks have barely been changed since.");
-    expect(s[s.length - 1]).toBe("Breadcrumb found one question a reviewer might ask, about paragraph 2. See Questions below.");
+    expect(s[s.length - 1]).toBe("Breadcrumb found one question for the writer, about paragraph 2. See Questions below.");
   });
 
   it("accounts for the rest of the text when little was typed, as shares of the whole", () => {

@@ -1,5 +1,5 @@
 import { createStore, del, get, keys, set, type UseStore } from "idb-keyval";
-import { IMPORT_VERSION, type ImportState, type Perspective } from "@breadcrumb/gdocs";
+import { IMPORT_VERSION, type ImportState } from "@breadcrumb/gdocs";
 import type { Annotation } from "@breadcrumb/protocol";
 
 let store: UseStore | null = null;
@@ -90,36 +90,18 @@ export async function saveAnnotations(docId: string, tab: string, annotations: A
   await set(`annotations:${docId}:${tab}`, annotations, db());
 }
 
-/** A writer/reviewer choice the user made for one Doc tab, overriding Breadcrumb's automatic guess. */
-export async function loadViewAs(docId: string, tab: string): Promise<Perspective | null> {
+/** Whether this browser has seen the tour. */
+export async function loadTourSeen(): Promise<boolean> {
   try {
-    return (await get<Perspective>(`viewas:${docId}:${tab}`, db())) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export async function saveViewAs(docId: string, tab: string, value: Perspective | null): Promise<void> {
-  try {
-    if (value) await set(`viewas:${docId}:${tab}`, value, db());
-    else await del(`viewas:${docId}:${tab}`, db());
-  } catch {
-    /* the choice lasts for this visit only */
-  }
-}
-
-/** Whether this browser has seen the tour for a view. Once per view, so a reviewer who also writes sees both. */
-export async function loadTourSeen(perspective: Perspective): Promise<boolean> {
-  try {
-    return (await get<boolean>(`tour:${perspective}`, db())) ?? false;
+    return (await get<boolean>("tour", db())) ?? false;
   } catch {
     return true; // storage is blocked: don't show the tour on every visit
   }
 }
 
-export async function saveTourSeen(perspective: Perspective): Promise<void> {
+export async function saveTourSeen(): Promise<void> {
   try {
-    await set(`tour:${perspective}`, true, db());
+    await set("tour", true, db());
   } catch {
     /* the tour shows again next time */
   }

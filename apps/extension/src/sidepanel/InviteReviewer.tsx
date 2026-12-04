@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Bridge } from "./bridge";
 
 /**
- * Writer's view only: invite a reviewer through the Doc's own Share box. Google shows a Doc's edit history only to
+ * Invite a reviewer through the Doc's own Share box. Google shows a Doc's edit history only to
  * people who can edit it, so the one setting that matters is Editor access. Breadcrumb opens the box and says so; it
  * never shares anything itself.
  */
@@ -58,7 +58,7 @@ export function InviteReviewer({ bridge, tabId }: { bridge: Bridge; tabId: numbe
           Click <strong>Send</strong>.
         </li>
       </ol>
-      <p>Your reviewer then installs Breadcrumb and opens this Doc. Breadcrumb shows them the reviewer's view.</p>
+      <p>Your reviewer then installs Breadcrumb and opens this Doc. Breadcrumb shows them the same edit history.</p>
       <div className="sp-invite-actions">
         <button type="button" className="link-button" onClick={() => void invite()}>
           Open the Share box again

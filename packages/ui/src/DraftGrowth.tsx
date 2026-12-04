@@ -31,12 +31,10 @@ interface Point {
  */
 export function DraftGrowth({
   analysis,
-  reviewer,
   extra,
   playhead,
 }: {
   analysis: Analysis;
-  reviewer: boolean;
   extra?: ReactNode;
   /** Active writing time to mark with a line, ms: the moment the replay shows. */
   playhead?: number;
@@ -91,7 +89,7 @@ export function DraftGrowth({
   // The biggest single arrival, labelled at the top of its step.
   const biggest = ledger.filter((e) => (e.src === "paste-external" || e.src === "block") && e.words >= JUMP_WORDS).sort((a, b) => b.chars - a.chars)[0];
   const mark = biggest && atSeq.get(biggest.seq);
-  const markLabel = biggest ? `+${formatNumber(biggest.words)} words ${biggest.src === "paste-external" && !reviewer ? "pasted" : "at once"}` : "";
+  const markLabel = biggest ? `+${formatNumber(biggest.words)} words ${biggest.src === "paste-external" ? "pasted" : "at once"}` : "";
 
   // The axis is writing time, not the calendar, so each date sits where that day's first session starts.
   const first = views[0]?.start ?? 0;

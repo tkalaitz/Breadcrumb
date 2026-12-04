@@ -232,20 +232,6 @@ h3 {
   background: var(--surface);
   color: var(--text);
 }
-.pill {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--pill-bg);
-  color: var(--pill-ink);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
 
 /* ---------- process panel ---------- */
 .panel {

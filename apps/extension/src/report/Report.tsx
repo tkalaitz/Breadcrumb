@@ -1,6 +1,5 @@
 import type { Analysis, PasteEntry } from "@breadcrumb/analytics";
 import { isGone, paragraphNumber } from "@breadcrumb/analytics";
-import type { Perspective } from "@breadcrumb/gdocs";
 import {
   ANNOTATION_KIND_INFO,
   describeProcess,
@@ -36,7 +35,6 @@ export interface ReportData {
   title: string;
   /** The Docs tab's title, when the Doc has more than one. */
   tabTitle: string | null;
-  perspective: Perspective;
   /** Revisions read from Google Docs. */
   revisions: number;
   analysis: Analysis;
@@ -62,8 +60,7 @@ const share = (s: number) => (s < 0.01 ? "under 1%" : `${Math.round(s * 100)}%`)
  * every paragraph, paste and session, the two charts, and how to read it all. Facts and questions, never a verdict.
  */
 export function Report({ data }: { data: ReportData }) {
-  const { analysis: a, perspective } = data;
-  const reviewer = perspective === "reviewer";
+  const { analysis: a } = data;
   const { pacing, rhythm, composition, ledger, prompts, text } = a;
   const summary = describeProcess(a);
   const map = passageMap(a, data.outline);
@@ -89,7 +86,7 @@ export function Report({ data }: { data: ReportData }) {
         <h1>{data.title || "Untitled document"}</h1>
         <p className="report-meta">
           {data.tabTitle && <>Docs tab: {data.tabTitle} · </>}
-          {reviewer ? "Reviewer's view" : "Writer's view"} · Prepared {formatDateTime(data.generatedAt)}
+          Prepared {formatDateTime(data.generatedAt)}
           <br />
           From the Doc's edit history in Google Docs: {plural(data.revisions, "edit")}.
         </p>
@@ -126,11 +123,11 @@ export function Report({ data }: { data: ReportData }) {
 
       <section className="report-keep">
         <h2>Word count over time</h2>
-        <DraftGrowth analysis={a} reviewer={reviewer} />
+        <DraftGrowth analysis={a} />
       </section>
 
       <section>
-        <h2>{reviewer ? "Questions to ask the writer" : "Questions a reviewer might ask"}</h2>
+        <h2>Questions for the writer</h2>
         {prompts.length ? (
           <ol className="report-questions">
             {prompts.map((p) => (
@@ -149,12 +146,11 @@ export function Report({ data }: { data: ReportData }) {
             ))}
           </ol>
         ) : (
-          <p>No questions to review.</p>
+          <p>Breadcrumb found nothing that needs a question.</p>
         )}
         <p className="report-note">
-          {reviewer
-            ? "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text. Only the writer knows the answer, so ask them."
-            : "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large block of text. A reviewer may ask the same thing. A comment can answer it first."}
+          Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large
+          chunk of text added all at once. Only the writer can explain them.
         </p>
       </section>
 
@@ -346,11 +342,10 @@ export function Report({ data }: { data: ReportData }) {
         <p>
           Breadcrumb reads the Doc's edit history from Google Docs. The history records what changed and when. It does not record
           where text came from, so Breadcrumb names a source only when the history or this computer shows it.
-          {reviewer
-            ? " This history came from Google's servers, not from the writer's computer."
-            : data.livePastes > 0
-              ? ` Breadcrumb recorded ${plural(data.livePastes, "paste")} on the writer's computer. A reviewer's copy of this report shows that text as “Added all at once”.`
-              : ""}
+          {" "}The history comes from Google's servers.
+          {data.livePastes > 0
+            ? ` Breadcrumb also saw ${plural(data.livePastes, "paste")} on the computer that made this report. A report made on another computer shows that text as “Added all at once”.`
+            : ""}
         </p>
         <dl className="report-terms">
           {sources.map((s) => (

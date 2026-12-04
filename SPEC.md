@@ -442,10 +442,9 @@ Students shouldn't have to switch word processors. The Chrome extension brings B
 - **Limits:** a Doc opened before Breadcrumb was installed or updated needs a reload. A passage in another Docs tab, or one rewritten since, gets a message instead of a wrong line.
 
 **Reviewers via Docs sharing.** Google only exposes a Doc's history to editors, so Docs sharing is Breadcrumb's permission system:
-- **Perspective:** the panel identifies the signed-in account (from the page's startup data) and compares it with the revision log's authors. Whoever inserted the most text, or at least 20% of it, gets the writer's view. Any other editor gets the reviewer's view.
-- **Reviewer's view:** the same analytics, read-only, marked "Read directly from Google Docs". This is stronger evidence than a self-signed bundle, because it never passes through the writer's computer.
-- **Who wrote it:** a breakdown appears when more than one account edited a tab.
-- **Correcting the guess:** a "View as: Writer / Reviewer" switch shows the reason for the automatic choice, remembers a manual override per Doc and tab, and changes presentation only. It also lets writers preview the reviewer's view. Once shared records exist, writers will name their reviewers explicitly and the guess becomes a fallback.
+- **One view for everyone:** every editor sees the same panel from the same history. A reviewer's copy never passes through the writer's computer, which is stronger evidence than a self-signed bundle. There was a writer's and a reviewer's view, chosen by guessing the signed-in account's role, until 2026-12-04. They showed the same data, and the guess and its "View as" switch cost more in confusion than they gave.
+- **What depends on the computer:** live paste signals and comments exist only in the browser that recorded them. Elsewhere, a seen paste is "Added all at once", and the panel says so where the label appears.
+- **Who wrote it:** a breakdown appears when more than one account edited a tab. The signed-in account (from the page's startup data) is "You", the main author is "The writer".
 - **No access:** non-editors get an explanation of what access they need.
 - **Not yet shared with reviewers:** the writer's annotations and live paste signals.
 

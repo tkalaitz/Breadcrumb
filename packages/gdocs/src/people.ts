@@ -30,31 +30,3 @@ export function contributions(state: ImportState, tab: TabState): Contribution[]
     .map(([a, n]) => ({ author: state.authors[a]!, inserted: n, share: total ? n / total : 0 }))
     .sort((x, y) => y.inserted - x.inserted);
 }
-
-export type Perspective = "writer" | "reviewer";
-
-/** A signed-in user who wrote at least this share of a tab sees it as its writer. */
-export const WRITER_MIN_SHARE = 0.2;
-
-/**
- * Whether the signed-in user is looking at their own writing or reviewing someone else's.
- * Unknown users (no ID found) and empty tabs default to the writer's view, which claims nothing about anyone else.
- */
-export function perspectiveFor(state: ImportState, tab: TabState | undefined, signedInUser: string | null): Perspective {
-  if (!signedInUser || !tab || tab.events.length === 0) return "writer";
-  const parts = contributions(state, tab);
-  if (parts.length === 0) return "writer";
-  const mine = parts.find((p) => p.author === signedInUser);
-  if (!mine) return "reviewer";
-  return mine === parts[0] || mine.share >= WRITER_MIN_SHARE ? "writer" : "reviewer";
-}
-
-/**
- * The signed-in user's share of the text added to a tab: 0 if they haven't written in it,
- * null if Breadcrumb can't tell who's signed in. Used to explain the automatic perspective.
- */
-export function signedInShare(state: ImportState, tab: TabState | undefined, signedInUser: string | null): number | null {
-  if (!signedInUser) return null;
-  if (!tab) return 0;
-  return contributions(state, tab).find((p) => p.author === signedInUser)?.share ?? 0;
-}

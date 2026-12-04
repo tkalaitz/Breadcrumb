@@ -131,7 +131,7 @@ export function describeProcess(analysis: Analysis, fmt: Formatters = defaultFor
     ...(general ? ["the Doc as a whole"] : []),
   ];
   if (!prompts.length) sentences.push("Breadcrumb found nothing that needs a question.");
-  else sentences.push(`Breadcrumb found ${prompts.length === 1 ? "one question" : `${prompts.length} questions`} a reviewer might ask, about ${listFormat.format(about)}. See Questions below.`);
+  else sentences.push(`Breadcrumb found ${prompts.length === 1 ? "one question" : `${prompts.length} questions`} for the writer, about ${listFormat.format(about)}. See Questions below.`);
 
   return sentences;
 }
