@@ -14,6 +14,7 @@ import {
   Logo,
   passageLine,
   passageMap,
+  passageTimes,
   type OutlineEntry,
   OUTCOME_INFO,
   OUTCOME_ORDER,
@@ -65,6 +66,7 @@ export function Report({ data }: { data: ReportData }) {
   const summary = describeProcess(a);
   const map = passageMap(a, data.outline);
   const sections = map.kind === "sections";
+  const times = new Map(passageTimes(map, a).map((r) => [r.passage.id, r.ms]));
   const total = composition.total;
 
   const sources = SOURCE_ORDER.map((key) => ({
@@ -146,8 +148,9 @@ export function Report({ data }: { data: ReportData }) {
             ))}
           </ol>
         ) : (
-          <p>Breadcrumb found nothing that needs a question.</p>
+          <p>None found.</p>
         )}
+        <p className="report-note">Breadcrumb checks for: {a.checks.map((c) => (/^[A-Z][A-Z]/.test(c) ? c : c.charAt(0).toLowerCase() + c.slice(1))).join("; ")}.</p>
         <p className="report-note">
           Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large
           chunk of text added all at once. Only the writer can explain them.
@@ -212,6 +215,7 @@ export function Report({ data }: { data: ReportData }) {
               <th>{sections ? "Section" : "¶"}</th>
               <th>Main source</th>
               <th>Details</th>
+              <th className="num">Writing time</th>
             </tr>
           </thead>
           <tbody>
@@ -232,11 +236,17 @@ export function Report({ data }: { data: ReportData }) {
                     )}
                   </td>
                   <td>{passageLine(p)}</td>
+                  <td className="num report-nowrap">{formatDuration(times.get(p.id) ?? 0)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        <p className="report-note">
+          Writing time counts only time spent typing, pasting or deleting, without pauses of 2 minutes or more. Text that was moved counts
+          where it is now.
+          {a.timeSpent.onDeletedMs >= 30_000 && ` A further ${formatDuration(a.timeSpent.onDeletedMs)} went into text that is no longer in the Doc.`}
+        </p>
       </section>
 
       <section>

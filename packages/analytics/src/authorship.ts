@@ -7,6 +7,8 @@ import {
   type EditEvent,
   type Source,
 } from "@breadcrumb/protocol";
+import { ACTIVE_GAP_MS } from "./pacing";
+import { TimeLog, type TimeSpent } from "./timeSpent";
 import type { SessionView } from "./views";
 
 /** Where a run of characters in the current text came from. `private` = written in a private session. */
@@ -179,6 +181,15 @@ export interface Authorship {
   text: string;
   /** For each traced edit (a paste, a block) whose text was later cut: when, and where in the resulting text. */
   cuts: Map<number, Cut>;
+  /** Where the writing time went: per character of the resulting text, and on text since deleted. */
+  timeSpent: TimeSpent;
+}
+
+/** An edit's writing time: the pause before it, within its session, when that pause is shorter than 2 minutes. */
+function editMs(events: readonly EditEvent[], i: number): number {
+  if (i === 0) return 0;
+  const gap = events[i]!.t - events[i - 1]!.t;
+  return gap < ACTIVE_GAP_MS ? gap : 0;
 }
 
 /** When text from one traced edit was deleted, and where its last cut falls in the resulting text. */
@@ -237,22 +248,25 @@ export function buildAuthorship(views: readonly SessionView[], annotations: read
     const annotationFor = annotationLookup(annotations);
     const moves = new Moves();
     const log = new CutLog();
+    const time = new TimeLog();
     let spans: Span[] = [];
     let text = "";
     for (const v of views) {
-      for (const e of v.events) {
+      v.events.forEach((e, i) => {
         if (e.pos > text.length || e.pos + e.del > text.length) throw new RangeError(`Event ${e.seq} is outside the text`);
         log.before(spans, e, v.index);
+        time.apply(e.pos, e.del, e.ins.length, editMs(v.events, i), { deletedText: text.slice(e.pos, e.pos + e.del), ins: e.ins, src: e.src });
         spans = stepSpans(spans, text, e, v.index, annotationFor(e.seq)?.id, moves);
         text = text.slice(0, e.pos) + e.ins + text.slice(e.pos + e.del);
-      }
+      });
     }
-    return { spans, text, cuts: log.cuts };
+    return { spans, text, cuts: log.cuts, timeSpent: time.result() };
   }
 
   const annotationFor = annotationLookup(annotations);
   const moves = new Moves();
   const log = new CutLog();
+  const time = new TimeLog();
   let spans: Span[] = [];
   let cells: Cells = [];
   let lastPrivate: number | null = null;
@@ -278,17 +292,24 @@ export function buildAuthorship(views: readonly SessionView[], annotations: read
       }
       spans = deleteFromSpans(spans, p, cells.length - p - s);
       spans = insertIntoSpans(spans, p, next.length - p - s, { src: "private", session: lastPrivate ?? v.index - 1 });
+      // Time spent in private sessions isn't known.
+      time.apply(p, cells.length - p - s, next.length - p - s, 0);
       cells = next;
     }
-    for (const e of v.events) {
+    v.events.forEach((e, i) => {
       // Unknown (private) characters can't match moved text, so they stand in as a character that never occurs.
       const text = e.del >= MOVE_MIN_CHARS || e.src === "paste-internal" ? cells.map((c) => c ?? "\u0000").join("") : "";
       log.before(spans, e, v.index);
+      time.apply(e.pos, e.del, e.ins.length, editMs(v.events, i), {
+        ...(e.del >= MOVE_MIN_CHARS ? { deletedText: text.slice(e.pos, e.pos + e.del) } : {}),
+        ins: e.ins,
+        src: e.src,
+      });
       spans = stepSpans(spans, text, e, v.index, annotationFor(e.seq)?.id, moves);
       cells = applyEventToCells(cells, e);
-    }
+    });
   }
-  return { spans, text: knownText(cells) ?? cells.map((c) => c ?? "•").join(""), cuts: log.cuts };
+  return { spans, text: knownText(cells) ?? cells.map((c) => c ?? "•").join(""), cuts: log.cuts, timeSpent: time.result() };
 }
 
 export interface Composition {

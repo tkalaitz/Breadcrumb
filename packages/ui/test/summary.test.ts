@@ -32,7 +32,7 @@ describe("the summary", () => {
     expect(s[0]).toMatch(/^This Doc has 193 words, written over 7 days \(.+\) in 4 separate sittings, with 12 min of writing time, not counting breaks\.$/);
     expect(s).toContain("Nearly all of the text was typed in this Doc.");
     expect(s).toContain("There was some revising: 27 characters deleted for every 100 added.");
-    expect(s[s.length - 1]).toBe("Breadcrumb found nothing that needs a question.");
+    expect(s[s.length - 1]).toBe("Breadcrumb found no questions for the writer. Questions below lists what it checked for.");
   });
 
   it("names the pastes, the day they arrived, and the open question", () => {

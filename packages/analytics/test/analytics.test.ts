@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { replay, type Annotation, type EditEvent } from "@breadcrumb/protocol";
-import { analyze, buildAuthorship, composition, isGone, pacing, paragraphNumber, passageOf, viewsFromEvents } from "../src";
+import { analyze, buildAuthorship, composition, isGone, pacing, paragraphNumber, passageOf, promptChecks, timeOn, viewsFromEvents } from "../src";
 import { eventLogArb } from "../../protocol/test/arbitraries";
 
 describe("authorship map", () => {
@@ -268,5 +268,65 @@ describe("pastes that are gone", () => {
     expect(entry.keptWords).toBe(30);
     expect(isGone(entry)).toBe(false);
     expect(entry.cut).toBeUndefined();
+  });
+});
+
+describe("promptChecks", () => {
+  it("names each check with the thresholds the rules use", () => {
+    expect(promptChecks()).toEqual([
+      "A paste of 40 words or more",
+      "40 or more words added all at once",
+      "80% or more of the text written in one sitting, with almost no revising",
+    ]);
+  });
+  it("adds the disclosure check only when there is a disclosure", () => {
+    expect(promptChecks(true)).toHaveLength(4);
+    expect(promptChecks(true)[3]).toMatch(/disclosure/);
+  });
+});
+
+describe("time spent", () => {
+  const t = Date.UTC(2026, 10, 18, 22);
+  const sum = (a: Float64Array) => a.reduce((n, x) => n + x, 0);
+
+  it("always adds up to the writing time, with one entry per character", () => {
+    fc.assert(
+      fc.property(eventLogArb(undefined, 120), ({ events, text }) => {
+        const a = analyze(viewsFromEvents(events));
+        expect(a.timeSpent.perChar.length).toBe(text.length);
+        expect(sum(a.timeSpent.perChar) + a.timeSpent.onDeletedMs).toBeCloseTo(a.pacing.totalActiveMs, 3);
+      }),
+      { numRuns: 150 },
+    );
+  });
+
+  it("credits each part with the time spent writing it, and deleted text separately", () => {
+    const events: EditEvent[] = [
+      { v: 1, seq: 0, t, pos: 0, del: 0, ins: "Intro.\n", src: "typed" },
+      { v: 1, seq: 1, t: t + 30_000, pos: 7, del: 0, ins: "Body that I will delete.", src: "typed" },
+      { v: 1, seq: 2, t: t + 90_000, pos: 7, del: 24, ins: "", src: "delete" },
+      { v: 1, seq: 3, t: t + 100_000, pos: 7, del: 0, ins: "Body.", src: "typed" },
+      // A break of more than 2 minutes doesn't count.
+      { v: 1, seq: 4, t: t + 400_000, pos: 0, del: 0, ins: "My ", src: "typed" },
+    ];
+    const a = analyze(viewsFromEvents(events));
+    expect(a.text).toBe("My Intro.\nBody.");
+    expect(timeOn(a.timeSpent, 0, 10)).toBe(60_000); // the deletion counts as work on the intro, just before it
+    expect(timeOn(a.timeSpent, 10, 15)).toBe(10_000);
+    expect(a.timeSpent.onDeletedMs).toBe(30_000);
+  });
+
+  it("keeps the time of text that was cut and pasted elsewhere", () => {
+    const moved = "A paragraph written slowly.";
+    const events: EditEvent[] = [
+      { v: 1, seq: 0, t, pos: 0, del: 0, ins: "Start.\n", src: "typed" },
+      { v: 1, seq: 1, t: t + 60_000, pos: 7, del: 0, ins: moved, src: "typed" },
+      { v: 1, seq: 2, t: t + 61_000, pos: 7, del: moved.length, ins: "", src: "delete" },
+      { v: 1, seq: 3, t: t + 62_000, pos: 0, del: 0, ins: moved + "\n", src: "paste-internal" },
+    ];
+    const a = analyze(viewsFromEvents(events));
+    expect(a.text).toBe(`${moved}\nStart.\n`);
+    expect(a.timeSpent.onDeletedMs).toBe(0);
+    expect(timeOn(a.timeSpent, 0, moved.length)).toBeGreaterThanOrEqual(60_000);
   });
 });

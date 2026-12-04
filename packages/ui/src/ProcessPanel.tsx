@@ -13,6 +13,7 @@ import {
   OUTCOME_ORDER,
   outcomeOf,
   passageMap,
+  passageTimes,
   type OutlineEntry,
   placeLine,
   removedLine,
@@ -465,6 +466,83 @@ function DocMap({ analysis, outline, locate }: { analysis: Analysis; outline: re
   );
 }
 
+/**
+ * Writing time for each section (or paragraph), top to bottom as in the Doc, then the time spent on text that was
+ * later deleted. Meant mostly for writers looking back at their own process: where the time went. A bar's length is
+ * the time; a click points at the passage in the Doc.
+ */
+function TimeBySection({ analysis, outline, locate }: { analysis: Analysis; outline: readonly OutlineEntry[] | undefined; locate: LocateProps | undefined }) {
+  const [expanded, setExpanded] = useState(false);
+  const map = passageMap(analysis, outline);
+  if (map.passages.length < 2) return null;
+  const unit = map.kind === "sections" ? "section" : "paragraph";
+  const rows = passageTimes(map, analysis);
+  const deleted = analysis.timeSpent.onDeletedMs;
+  const longest = Math.max(...rows.map((r) => r.ms), deleted, 1);
+  const shown = expanded ? rows : rows.slice(0, MAP_PREVIEW);
+  const total = analysis.text.length;
+  return (
+    <div className="card">
+      <TipHeading
+        className="card-title"
+        label="About writing time"
+        tip={[
+          "Writing time is the time between edits. Breadcrumb does not count pauses of 2 minutes or more.",
+          "Time spent deleting counts for the text just before the deletion. Text that was moved counts where it is now.",
+          "Time spent reading, thinking or planning away from the keyboard doesn't show in the edit history, so it isn't here.",
+        ]}
+      >
+        {`Time spent on each ${unit}`}
+      </TipHeading>
+      <p className="card-lead">How the writing time was split across the Doc, from the top. Only time spent typing, pasting or deleting counts.</p>
+      <ol className={unit === "section" ? "doc-map-rows time-rows is-sections" : map.passages.some((p) => p.role) ? "doc-map-rows time-rows has-words" : "doc-map-rows time-rows"}>
+        {shown.map(({ passage: p, ms }) => {
+          const label = ROLE_LABEL[p.role ?? ""] ?? (p.number !== null ? `¶${p.number}` : p.title);
+          const spoken = ROLE_LABEL[p.role ?? ""] ?? (p.number !== null ? `Paragraph ${p.number}` : p.title);
+          return (
+            <li key={p.id}>
+              <Locatable target={{ id: `t:${p.id}`, quote: analysis.text.slice(p.from, p.to), from: p.from, to: p.to, total }} locate={locate} className="doc-map-row" bare>
+                <span className="doc-map-label" aria-hidden="true">
+                  {label}
+                </span>
+                <span className="doc-map-track" aria-hidden="true">
+                  <span className="time-bar" style={{ width: `${ms ? Math.max(2, (ms / longest) * 100) : 0}%` }} />
+                </span>
+                <span className="time-value" aria-hidden="true">
+                  {formatDuration(ms)}
+                </span>
+                <span className="sr-only">{`${spoken}: ${formatDuration(ms)}.`}</span>
+              </Locatable>
+            </li>
+          );
+        })}
+      </ol>
+      {rows.length > MAP_PREVIEW && (
+        <button type="button" className="link-button card-more" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+          {expanded ? "Show fewer" : `Show all ${rows.length}`}
+        </button>
+      )}
+      {deleted >= 30_000 && (
+        <div className="doc-map-rows time-rows time-deleted">
+          <div className="doc-map-row">
+            <span className="locate-text">
+              <span className="doc-map-label">Deleted text</span>
+              <span className="doc-map-track" aria-hidden="true">
+                <span className="time-bar" style={{ width: `${Math.max(2, (deleted / longest) * 100)}%` }} />
+              </span>
+              <span className="time-value">{formatDuration(deleted)}</span>
+            </span>
+          </div>
+        </div>
+      )}
+      <p className="doc-map-key">
+        {deleted >= 30_000 && "Deleted text is writing that is no longer in the Doc. "}
+        {locate && `Click a bar to see that ${unit} in the Doc.`}
+      </p>
+    </div>
+  );
+}
+
 export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about, children, locate }: Props) {
   const [allSessions, setAllSessions] = useState(false);
   // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
@@ -587,19 +665,21 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
 
       {children}
 
-      {prompts.length > 0 && (
-        <div className="card" data-tour="questions">
-          <TipHeading
-            className="card-title"
-            label="About these questions"
-            tip={[
-              "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large chunk of text added all at once.",
-              "Questions say “you” to the writer. A reviewer can ask them. The writer can add a comment to answer one before anyone asks.",
-            ]}
-          >
-            Questions for the writer
-          </TipHeading>
-          <p className="card-lead">Places where the edit history shows what happened but not why. Only the writer can explain them.</p>
+      {/* Always shown, with what Breadcrumb checked for: an empty card reads as checked, not as missing. */}
+      <div className="card" data-tour="questions">
+        <TipHeading
+          className="card-title"
+          label="About these questions"
+          tip={[
+            "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large chunk of text added all at once.",
+            "Questions say “you” to the writer. A reviewer can ask them. The writer can add a comment to answer one before anyone asks.",
+            "Text that the writer has already commented on doesn't raise a question.",
+          ]}
+        >
+          Questions for the writer
+        </TipHeading>
+        <p className="card-lead">Places where the edit history shows what happened but not why. Only the writer can explain them.</p>
+        {prompts.length > 0 ? (
           <ul className="prompt-list">
             {prompts.map((p) => {
               const pasteSeq = p.rule === "large-external-paste" || p.rule === "large-block" ? Number(p.id.split(":")[1]) : null;
@@ -618,8 +698,18 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
               );
             })}
           </ul>
+        ) : (
+          <p className="prompt-none">None found.</p>
+        )}
+        <div className="prompt-checks">
+          <p>Breadcrumb checks for:</p>
+          <ul>
+            {analysis.checks.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
         </div>
-      )}
+      </div>
 
       <div className="card" data-tour="sources">
         <h3 className="card-title">Where the text came from</h3>
@@ -650,6 +740,8 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
       </div>
 
       <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} targetFor={ledgerTarget} locate={pointer} text={text} />
+
+      <TimeBySection analysis={analysis} outline={outline} locate={pointer} />
 
       <div className="card">
         <TipHeading

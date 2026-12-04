@@ -12,6 +12,8 @@ This page lists those ideas. Each one fits Breadcrumb's design principles (secti
 
 **Replay.** A teacher can play back the writing of a Doc, one edit at a time, like a video. A slider moves through the history, and the text grows and changes as it moves. Orange dots on the slider mark the moments where 40 or more words appeared at once, and clicking a dot jumps to that moment. This was the first idea we built.
 
+**A "Checked for" list (4 December 2026).** The Questions card used to disappear when Breadcrumb found nothing to ask about, so a reader couldn't tell whether it had checked. The card now always shows, with the list of what Breadcrumb looks for, such as "A paste of 40 words or more". When nothing is found, it says "None found." Workings does the same with lines like "No anomalies."
+
 ## Ideas for later
 
 ### 1. Say how much of the writing Breadcrumb actually saw
@@ -20,13 +22,7 @@ Breadcrumb can tell that text was pasted only if the extension was running while
 
 A reader should know this before reading the rest of the report. The report should open with a plain statement, such as: "Breadcrumb was running for 4 of the 11 writing sessions. Pasted text can be identified only in those 4." Workings opens its reports the same way, by saying what it could and couldn't record.
 
-### 2. List what Breadcrumb checked, even when it found nothing
-
-Breadcrumb's panel has a **Questions** section that points out places a teacher might ask the writer about, such as a large chunk of text that appeared all at once. When there's nothing to point out, the section is empty. An empty section is ambiguous: did Breadcrumb check and find nothing, or did it not check at all?
-
-The fix is a short "Checked for" list that always shows. For example: "Checked for: long pastes, large chunks of text added at once, most of the text written in one sitting. None found." Workings does this with lines like "No anomalies."
-
-### 3. Explain, next to each large chunk of text, the ordinary ways it can appear
+### 2. Explain, next to each large chunk of text, the ordinary ways it can appear
 
 When a lot of text (say 200 words) appears in a single edit, Breadcrumb labels it **Added all at once**. Usually Breadcrumb can't tell how that text got there. A teacher might assume it was pasted from ChatGPT, but there are many ordinary explanations:
 
@@ -39,7 +35,7 @@ When a lot of text (say 200 words) appears in a single edit, Breadcrumb labels i
 
 Teachers won't read the README, so the list has to be in the panel. A short version now appears under the **Where the text came from** bar (4 December 2026). What's left is to show it next to each chunk, in the list of text that wasn't typed and in the questions, where the teacher is looking when the question comes up. Workings shows a similar list next to each block in its reports.
 
-### 4. Describe the writing pattern, without judging it
+### 3. Describe the writing pattern, without judging it
 
 Two short descriptions, worked out from the edit history:
 
@@ -48,7 +44,7 @@ Two short descriptions, worked out from the edit history:
 
 These are facts, and the report should state them as facts. Workings colours these results green or amber and adds lines like "Far less work time than expected." That turns a description into a verdict, and Breadcrumb doesn't give verdicts.
 
-### 5. Show when the writer has hidden part of the record
+### 4. Show when the writer has hidden part of the record
 
 We plan to let writers mark some writing sessions as private, for example a session of messy brainstorming. When we build that, the report should say so plainly, such as "1 session hidden by the writer," so a reader knows part of the record is missing. Workings keeps a log of every hidden section: what kind of thing was hidden, a note explaining why, and who hid it. Breadcrumb can use the same structure.
 

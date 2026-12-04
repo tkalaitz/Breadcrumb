@@ -259,6 +259,7 @@ All pure functions of `(events, sessions, annotations)`. They run identically in
 | **Revision heatmap** | X = time (active-time bins), Y = position in the document (normalized 0–1). Cell = edit volume. Distinguishes insertion from deletion using pattern as well as color. | Table: top 10 revision hotspots by paragraph |
 | **Source composition** | Share of final text by origin (typed, burst, dictation, IME, paste-internal, paste-external, annotated) via an RLE authorship map | Table |
 | **Paste ledger** | Every paste: time, size, internal/external, annotation, link to replay moment | Native table, keyboard navigable |
+| **Time spent** | Each edit's active time (the gap before it, if under 2 min) goes to the characters it inserted; a pure deletion's goes to the character before it. Deleted characters take their time to an "on deleted text" total, and bring it back if a move, undo or redo restores them. Per-character times plus the deleted total equal active time. Summed over each section (or paragraph). | Table: section, writing time |
 | **Replay** | Scrubber over the event log, speeds 1×–50×, jump by session, skips idle time | Session list with jump links. Live region announces position. |
 
 ### 7.1 Authorship map

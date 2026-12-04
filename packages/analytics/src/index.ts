@@ -8,3 +8,4 @@ export * from "./prompts";
 export * from "./analyze";
 export * from "./util";
 export * from "./replay";
+export * from "./timeSpent";

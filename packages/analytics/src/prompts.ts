@@ -70,6 +70,21 @@ export const PROMPT_THRESHOLDS = {
   singleSittingMinChars: 500,
 };
 
+/**
+ * What the questions look for, in plain words, so a reader can see what was checked even when nothing was found.
+ * Built from the same thresholds as the rules below. The AI-disclosure check runs only when there is a disclosure.
+ */
+export function promptChecks(withDisclosure = false): string[] {
+  const words = PROMPT_THRESHOLDS.externalPasteWords;
+  const share = Math.round(PROMPT_THRESHOLDS.singleSittingShare * 100);
+  return [
+    `A paste of ${words} words or more`,
+    `${words} or more words added all at once`,
+    `${share}% or more of the text written in one sitting, with almost no revising`,
+    ...(withDisclosure ? ["AI uses in the writer's disclosure that the assignment policy doesn't allow"] : []),
+  ];
+}
+
 export interface PromptInput {
   finalText: string;
   spans: readonly Span[];

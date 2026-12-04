@@ -4,7 +4,7 @@
  * also shows. Like the questions, it states facts and open questions, never a verdict.
  */
 import type { Analysis, PasteEntry, Span } from "@breadcrumb/analytics";
-import { countWords, excerpt, isGone, paragraphNumber } from "@breadcrumb/analytics";
+import { countWords, excerpt, isGone, paragraphNumber, timeOn } from "@breadcrumb/analytics";
 import { formatDuration, formatNumber, plural } from "./format";
 import { GROUP_ORDER, groupOf, SOURCE_INFO, type SourceGroup, type SourceKey } from "./sources";
 
@@ -130,7 +130,7 @@ export function describeProcess(analysis: Analysis, fmt: Formatters = defaultFor
     ...(paragraphs.length ? [paragraphs.length === 1 ? `paragraph ${paragraphs[0]}` : `paragraphs ${listFormat.format(paragraphs.map(String))}`] : []),
     ...(general ? ["the Doc as a whole"] : []),
   ];
-  if (!prompts.length) sentences.push("Breadcrumb found nothing that needs a question.");
+  if (!prompts.length) sentences.push("Breadcrumb found no questions for the writer. Questions below lists what it checked for.");
   else sentences.push(`Breadcrumb found ${prompts.length === 1 ? "one question" : `${prompts.length} questions`} for the writer, about ${listFormat.format(about)}. See Questions below.`);
 
   return sentences;
@@ -451,4 +451,16 @@ export function passageLine(p: Passage, fmt: Formatters = defaultFormatters): st
   }
   if (p.questions) parts.push(plural(p.questions, "question"));
   return parts.join(" · ");
+}
+
+/**
+ * The writing time spent on each passage, ms. Each passage reaches to the start of the next (the first from the top of
+ * the Doc, the last to its end), so blank lines and line breaks belong to a passage and every minute is counted once.
+ */
+export function passageTimes(map: PassageMap, analysis: Analysis): { passage: Passage; ms: number }[] {
+  const end = analysis.text.length;
+  return map.passages.map((passage, i) => ({
+    passage,
+    ms: timeOn(analysis.timeSpent, i === 0 ? 0 : passage.from, map.passages[i + 1]?.from ?? end),
+  }));
 }

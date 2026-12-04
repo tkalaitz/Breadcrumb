@@ -302,6 +302,27 @@ h3 {
 .prompt p {
   margin: 0;
 }
+.prompt-none {
+  margin: 0;
+  font-weight: 500;
+}
+/* What the questions look for, under them: quieter than the questions, so it reads as a footnote. */
+.prompt-checks {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.prompt-checks p {
+  margin: 0 0 4px;
+}
+.prompt-checks ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
 /* The passages behind a question about many blocks: one row each, with where it is and how it starts. */
 .prompt-passages {
   justify-self: stretch;
@@ -547,6 +568,44 @@ h3 {
   margin: 8px 0 0;
   font-size: 12px;
   color: var(--text-2);
+}
+/* Time spent on each section: the map's rows with one bar (the time) and the time at the end. */
+.time-rows .doc-map-row .locate-text {
+  grid-template-columns: 28px minmax(0, 1fr) 64px;
+}
+.time-rows.has-words .doc-map-row .locate-text {
+  grid-template-columns: 58px minmax(0, 1fr) 64px;
+}
+.time-rows.is-sections .doc-map-row .locate-text,
+.time-deleted .doc-map-row .locate-text {
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr) 64px;
+}
+.time-bar {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--data);
+}
+.time-value {
+  font-size: 11px;
+  color: var(--text-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.time-deleted {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--rule);
+}
+.time-deleted .doc-map-row {
+  padding: 3px 0;
+}
+.time-deleted .time-bar {
+  background: var(--border-field);
+}
+.time-deleted .doc-map-label {
+  font-style: italic;
 }
 /* Text sources: a 100% bar with 2px seams, five parts at most, and the legend as a table. */
 .composition-bar {
