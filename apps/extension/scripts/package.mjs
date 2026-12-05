@@ -8,7 +8,7 @@
  * dist/ (and a running dev:chrome) stay as they are.
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +31,12 @@ const store = join(release, `Breadcrumb-${version}-webstore.zip`);
 rmSync(zip, { force: true });
 rmSync(store, { force: true });
 execFileSync("zip", ["-q", "-r", "-X", zip, "Breadcrumb", "How to install.txt"], { cwd: stage, stdio: "inherit" });
+// The Chrome Web Store gives Breadcrumb its own ID and refuses a manifest with a "key". (That ID needs its own
+// redirect address in the Google sign-in settings: see DEVELOPING.md.)
+const manifestPath = join(out, "manifest.json");
+const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+delete manifest.key;
+writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 execFileSync("zip", ["-q", "-r", "-X", store, "."], { cwd: out, stdio: "inherit" });
 rmSync(stage, { recursive: true, force: true });
 console.log(`Made ${zip}\nMade ${store} (for the Chrome Web Store)`);

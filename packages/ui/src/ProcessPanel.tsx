@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { excerpt, isGone, passageOf, placeOf, Replay, type Analysis, type PasteEntry, type PromptPassage, type SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
@@ -82,7 +82,11 @@ interface Props {
   children?: ReactNode;
   /** Lets questions and pastes point at their passage in the Doc. Omit where there's no Doc beside the panel. */
   locate?: LocateProps;
+  /** Who wrote a comment, for comments shared in the Doc. Undefined for a comment saved only in this browser. */
+  commentAuthor?: (id: string) => string | undefined;
 }
+
+const CommentAuthor = createContext<(id: string) => string | undefined>(() => undefined);
 
 /** A passage the panel can point at: its text, and where it sits in the tab's text. */
 export interface LocateTarget {
@@ -417,9 +421,11 @@ function sessionSeqs(v: SessionView): [number, number] {
 }
 
 function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit?: (() => void) | undefined }) {
-  const text = [ANNOTATION_KIND_INFO[annotation.kind].label, annotation.citation, annotation.note].filter(Boolean).join(" · ");
+  const author = useContext(CommentAuthor)(annotation.id);
+  const text = [author, ANNOTATION_KIND_INFO[annotation.kind].label, annotation.citation, annotation.note].filter(Boolean).join(" · ");
   const content = (
     <>
+      {author && <span className="annotation-author">{author}: </span>}
       <span className="annotation-kind">{ANNOTATION_KIND_INFO[annotation.kind].label}</span>
       {annotation.citation && <span> · {annotation.citation}</span>}
       {annotation.note && <span className="annotation-note"> · {annotation.note}</span>}
@@ -427,7 +433,7 @@ function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit
   );
   return onEdit ? (
     // The name says what the button does and keeps the visible text (WCAG 2.5.3).
-    <button type="button" className="annotation-chip" onClick={onEdit} aria-label={`Edit comment: ${text}`}>
+    <button type="button" className="annotation-chip" onClick={onEdit} aria-label={`Open comment: ${text}`}>
       {content}
     </button>
   ) : (
@@ -558,7 +564,17 @@ function SectionMap({
   );
 }
 
-export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about, children, locate }: Props) {
+export function ProcessPanel(props: Props) {
+  return (
+    <CommentAuthor.Provider value={props.commentAuthor ?? noAuthor}>
+      <Panel {...props} />
+    </CommentAuthor.Provider>
+  );
+}
+
+const noAuthor = () => undefined;
+
+function Panel({ analysis, outline, annotations, onAnnotate, about, children, locate }: Props) {
   const [allSessions, setAllSessions] = useState(false);
   // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
   // Building it replays every edit, which takes a while on a long Doc, so it waits until its section is opened.

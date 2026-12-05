@@ -1,6 +1,6 @@
 # Breadcrumb for Google Docs (Chrome extension)
 
-Shows how the Google Doc in the current tab was written, in Chrome's side panel: a short summary, where the text came from (with a map of where it sits in the Doc), pasted text (and whether the writer left it unedited or revised it), writing by day, and how the draft grew. Clicking a question, a paragraph or a paste highlights it in the Doc. Anyone can add a comment to a paste, block or session. **Export report** (top of the panel) opens the whole analysis as printable pages; choose “Save as PDF” in the print dialog.
+Shows how the Google Doc in the current tab was written, in Chrome's side panel: a short summary, where the text came from (with a map of where it sits in the Doc), pasted text (and whether the writer left it unedited or revised it), writing by day, and how the draft grew. Clicking a question, a paragraph or a paste highlights it in the Doc. Anyone can add a comment to a paste, block or session, shared with the Doc as a Google Docs comment. **Export report** (top of the panel) opens the whole analysis as printable pages; choose “Save as PDF” in the print dialog.
 
 The first time a Doc is analyzed, a short tour points at each part of the panel. **?** in the header plays it again. To see it again from the start in the dev page, add `?tour` to the URL.
 
@@ -43,20 +43,27 @@ This builds the release version and zips it with `INSTALL.txt` (as "How to insta
 Breadcrumb uses Google Docs sharing as its permission system. Google only shares a Doc's edit history with people who can **edit** it. Everyone with edit access sees the same panel: there is no separate writer's or reviewer's view.
 
 - **What differs between computers is only what each one recorded.** The pastes Breadcrumb noticed live on the writer's computer are labeled "Pasted from elsewhere" there. Every other computer has only Google's history, so it shows that text as "Added all at once". The paste's tooltip, and the panel's ⓘ, say so.
-- **Anyone can add a comment** to a paste, a block or a session. Comments stay in the browser where they were written.
+- **Anyone can add a comment** to a paste, a block or a session. Once the person connects a Google account (under the Doc's title), comments are saved as Google Docs comments on the Doc, so they follow the Doc's sharing: everyone who can see the Doc's comments sees them, in Breadcrumb and in Google Docs. Only a comment's author can change or remove it; other people's comments open read-only, and replies are written in Google Docs. Without a connected account, comments stay in the browser where they were written, and **Add them to the Doc** moves them over later.
 - **To invite a reviewer,** click **Invite a reviewer** under the Doc's title. Breadcrumb opens the Doc's own Share box and says to give the reviewer **Editor** access, because Google shows the edit history only to editors. Breadcrumb never shares anything itself: the writer types the address and clicks Send in Google's box.
 - **Who wrote this** appears when more than one account edited the tab. The signed-in account is "You", the account that added the most text is "The writer", and the rest are "Account N". The signed-in account is identified from the Docs page's startup data (`ogi`, the same opaque ID the revision log uses).
 - **Someone with comment or view access** gets a screen explaining that the writer needs to share the Doc with them as an Editor.
 
-Not shared with reviewers yet: the writer's comments, and the pastes Breadcrumb noticed live on the writer's computer. Sharing these is the next step (a Breadcrumb record file in the writer's Google Drive).
+Not shared with reviewers yet: the pastes Breadcrumb noticed live on the writer's computer.
 
-To preview the panel without Chrome: `npm run dev`, then open `/sidepanel.html` (the writer's browser), `/sidepanel.html?as=reviewer` (another account's browser, with no live pastes), or `/sidepanel.html?as=no-access`.
+To preview the panel without Chrome: `npm run dev`, then open `/sidepanel.html` (the writer's browser), `/sidepanel.html?as=reviewer` (another account's browser, with no live pastes), or `/sidepanel.html?as=no-access`. The preview's comments are simulated Google Docs comments kept in the page's localStorage, shared by the writer and reviewer previews. `?comments=off` previews a build without Google sign-in; `?comments=fail` one where Google refuses access.
+
+## Comments in Google Docs
+
+- **How they're stored** (`src/comments/`): each comment is a Google Docs comment on the Doc, added with the Drive API (`files/{docId}/comments`). Its text reads normally in Google Docs and ends with a tag such as `[breadcrumb t.0 120-120 quotation]`: the Docs tab, the range of edit numbers it describes, and its kind. Edit numbers come from the Doc's own revision log, so they match on every computer. Comments without the tag (ordinary Docs comments) are ignored. The Drive API can't pin a comment to text in a Google Doc, so in Google Docs they appear as comments on the whole Doc, quoting what they are about.
+- **Sign-in:** `chrome.identity.launchWebAuthFlow` with Google's token flow and the `drive` scope (Google has no narrower scope that covers comments on Docs the app didn't create). The token lives in `chrome.storage.session`; the chosen account's address in `chrome.storage.local`, for a silent refresh when the token runs out.
+- **Report:** the panel saves the comments it last read (and reads them again just before **Export report**), and the report lists every comment on the tab, with replies, in a **Comments** section.
+- **Setup:** see "Google sign-in" in [DEVELOPING.md](../../DEVELOPING.md). A build without a client ID has no **Connect Google account** link and keeps comments in the browser.
 
 ## How it works
 
 - **Content script** (`src/content.ts`, runs in Docs tabs): fetches the Doc's revision log from `docs.google.com` with the page's own session, on request from the panel. While the Doc is open it also notes paste, drop and IME events as hashes of the text (never the text) in `chrome.storage.local`.
 - **Side panel** (`src/sidepanel/`): converts the log with `@breadcrumb/gdocs`, caches the result in IndexedDB so reopening only fetches new revisions, polls every 8 seconds while open, and renders the shared `ProcessPanel` from `@breadcrumb/ui`. A cached history holds the Doc's text, so it is deleted 14 days after the Doc was last opened (`KEEP_DAYS` in `store.ts`), or at once with **Forget it now** at the foot of the panel. Annotations are stored per Doc and Docs tab, and are never deleted automatically.
-- **Permissions:** `sidePanel`, `storage`, and access to `https://docs.google.com/document/*`. Nothing is sent anywhere except the requests Docs itself serves.
+- **Permissions:** `sidePanel`, `storage`, `identity`, and access to `https://docs.google.com/document/*`. Extension pages may connect only to `www.googleapis.com` (comments) and `oauth2.googleapis.com` (to revoke access on **Disconnect**).
 
 ## Developing the panel without Chrome
 

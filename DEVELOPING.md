@@ -33,6 +33,23 @@ npm run package      # release zip in release/Breadcrumb-<version>.zip, to attac
 python3 scripts/brand.py # regenerate logo variants and icons from brand/breadcrumb-logo.png (needs Pillow)
 ```
 
+## Google sign-in (shared comments)
+
+Comments are saved as Google Docs comments, which needs a Google OAuth client. Without one, the build has no **Connect Google account** link and comments stay in the browser.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project (under the brown.edu organization, if the testers are all at Brown: then the consent screen can be **Internal** and needs no Google review).
+2. Enable the **Google Drive API**.
+3. Set up the OAuth consent screen and add the scope `https://www.googleapis.com/auth/drive`. It's a restricted scope: an **External** app stays in testing mode (up to 100 listed test users, with Google's "unverified app" warning) until Google verifies it.
+4. Create an OAuth client ID of type **Web application**, with this authorized redirect URI:
+   ```
+   https://ojpdfiekhmdihncaegfididcmbakenij.chromiumapp.org/
+   ```
+   That's the extension ID fixed by the `key` in `apps/extension/public/manifest.json`. A copy from the Chrome Web Store gets a different ID: add its `https://<id>.chromiumapp.org/` too.
+5. Put the client ID in `apps/extension/.env.local` (not committed), then build again:
+   ```bash
+   echo "VITE_GOOGLE_CLIENT_ID=<client id>.apps.googleusercontent.com" > apps/extension/.env.local
+   ```
+
 ## Releasing a new version
 
 1. Raise `version` in `apps/extension/public/manifest.json` and `apps/extension/package.json`.

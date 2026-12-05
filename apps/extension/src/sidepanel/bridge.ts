@@ -1,5 +1,7 @@
 /// <reference types="chrome" />
 import type { DocsSignal } from "@breadcrumb/gdocs";
+import { googleComments, GOOGLE_CLIENT_ID } from "../comments/google";
+import type { CommentsService } from "../comments/service";
 import { DOC_URL, signalsKey, type PageEvent, type PanelRequest, type PanelResponse, type Reply } from "../messages";
 
 export interface ActiveTab {
@@ -19,6 +21,8 @@ export interface Bridge {
   reloadTab(tabId: number): void;
   /** Opens one of the extension's own pages (such as the report) in a new tab. */
   openPage(path: string): void;
+  /** Comments saved as Google Docs comments on the Doc. Null when this copy of Breadcrumb has no Google sign-in set up. */
+  comments: CommentsService | null;
 }
 
 export class NotConnectedError extends Error {
@@ -72,6 +76,7 @@ export const chromeBridge: Bridge = {
   openPage(path) {
     void chrome.tabs.create({ url: chrome.runtime.getURL(path) });
   },
+  comments: GOOGLE_CLIENT_ID ? googleComments : null,
 };
 
 export const inExtension = typeof chrome !== "undefined" && Boolean(chrome.runtime?.id);

@@ -797,6 +797,22 @@ button.annotation-chip:hover {
   font-weight: 600;
   color: var(--text);
 }
+.annotation-read {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.annotation-read dt {
+  color: var(--text-2);
+}
+.annotation-read dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.annotation-author {
+  color: var(--text);
+}
 
 /* Sessions: text added and deleted per day, then one row per session. */
 .days {

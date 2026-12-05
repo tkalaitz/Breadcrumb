@@ -1,6 +1,7 @@
 import { applyChangelog, createImportState, matchHash, MAIN_TAB, type ChangelogEntry, type DocsCommand, type DocsSignal } from "@breadcrumb/gdocs";
 import type { EditEvent } from "@breadcrumb/protocol";
 import { SAMPLE_SCRIPTS } from "@breadcrumb/samples";
+import { fakeComments } from "../comments/fake";
 import type { Bridge } from "./bridge";
 
 const WRITER = "00000000000000000001";
@@ -155,5 +156,6 @@ export function fixtureBridge(): Bridge {
     onPageEvent: () => () => {},
     reloadTab: () => location.reload(),
     openPage: (path) => void window.open(path, "_blank"),
+    comments: as === "no-access" ? null : fakeComments(as),
   };
 }

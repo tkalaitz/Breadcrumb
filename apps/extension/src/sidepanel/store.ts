@@ -1,6 +1,7 @@
 import { createStore, del, get, keys, set, type UseStore } from "idb-keyval";
 import { IMPORT_VERSION, type ImportState } from "@breadcrumb/gdocs";
 import type { Annotation } from "@breadcrumb/protocol";
+import type { SharedComment } from "../comments/format";
 
 let store: UseStore | null = null;
 const db = () => (store ??= createStore("breadcrumb-extension", "kv"));
@@ -52,6 +53,7 @@ export async function dropImport(docId: string): Promise<void> {
   try {
     await del(`import:${docId}`, db());
     await del(`opened:${docId}`, db());
+    await del(`shared:${docId}`, db());
   } catch {
     /* nothing to delete */
   }
@@ -71,6 +73,7 @@ export async function sweepImports(now = Date.now()): Promise<void> {
       else if (now - opened > KEEP_MS) {
         await del(key, db());
         await del(`opened:${docId}`, db());
+        await del(`shared:${docId}`, db());
       }
     }
   } catch {
@@ -78,6 +81,7 @@ export async function sweepImports(now = Date.now()): Promise<void> {
   }
 }
 
+/** Comments that are only in this browser: written before Google Docs comments were connected, or while signed out. */
 export async function loadAnnotations(docId: string, tab: string): Promise<Annotation[]> {
   try {
     return (await get<Annotation[]>(`annotations:${docId}:${tab}`, db())) ?? [];
@@ -88,6 +92,43 @@ export async function loadAnnotations(docId: string, tab: string): Promise<Annot
 
 export async function saveAnnotations(docId: string, tab: string, annotations: Annotation[]): Promise<void> {
   await set(`annotations:${docId}:${tab}`, annotations, db());
+}
+
+/** Every Docs tab's comments that are only in this browser, by tab. */
+export async function loadAllAnnotations(docId: string): Promise<Map<string, Annotation[]>> {
+  const out = new Map<string, Annotation[]>();
+  try {
+    const prefix = `annotations:${docId}:`;
+    for (const key of await keys(db())) {
+      if (typeof key !== "string" || !key.startsWith(prefix)) continue;
+      const list = (await get<Annotation[]>(key, db())) ?? [];
+      if (list.length) out.set(key.slice(prefix.length), list);
+    }
+  } catch {
+    /* storage is blocked */
+  }
+  return out;
+}
+
+/**
+ * The Doc's Google Docs comments as the panel last read them, for the report, which opens without asking Google.
+ * Like the history, this copy is deleted with "Forget it now" and after KEEP_DAYS. The comments stay in the Doc.
+ */
+export async function loadSharedComments(docId: string): Promise<{ at: number; comments: SharedComment[] } | undefined> {
+  try {
+    return await get<{ at: number; comments: SharedComment[] }>(`shared:${docId}`, db());
+  } catch {
+    return undefined;
+  }
+}
+
+export async function saveSharedComments(docId: string, comments: SharedComment[]): Promise<void> {
+  if (forgotten.has(docId)) return;
+  try {
+    await set(`shared:${docId}`, { at: Date.now(), comments }, db());
+  } catch {
+    /* the report then shows only this browser's comments */
+  }
 }
 
 /** Whether this browser has seen the tour. */

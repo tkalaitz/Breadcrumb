@@ -6,8 +6,10 @@ import { contributions, orderedTabs, outlineOf } from "@breadcrumb/gdocs";
 import "@fontsource-variable/geist";
 import "@breadcrumb/ui/ui.css";
 import "./report.css";
-import { loadAnnotations, loadImport } from "../sidepanel/store";
-import { Report, type ReportData } from "./Report";
+import { onePerTarget } from "../comments/format";
+import { aboutFromEvents } from "../sidepanel/comments";
+import { loadAnnotations, loadImport, loadSharedComments } from "../sidepanel/store";
+import { Report, type ReportComment, type ReportData } from "./Report";
 
 /**
  * The report page, opened by the panel's Export report button. It rebuilds the analysis from the history the panel
@@ -31,11 +33,45 @@ async function load(): Promise<ReportData | null> {
   if (!tab || !tab.events.length) return null;
   const user = params.get("user") || null;
   const parts = contributions(state, tab);
+  // The same comments as the panel: the Doc's Google Docs comments as the panel last read them, then this browser's.
+  const shared = await loadSharedComments(docId);
+  const sharedHere = (shared?.comments ?? []).filter((c) => c.tab === tab.id);
+  const local = await loadAnnotations(docId, tab.id);
+  const comments: ReportComment[] = [
+    ...[...sharedHere]
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((c) => ({
+        id: c.annotation.id,
+        author: c.author,
+        createdAt: c.createdAt || null,
+        about: c.about,
+        kind: c.annotation.kind,
+        ...(c.annotation.citation ? { citation: c.annotation.citation } : {}),
+        ...(c.annotation.note ? { note: c.annotation.note } : {}),
+        resolved: c.resolved,
+        replies: c.replies,
+      })),
+    ...local.map((a) => {
+      const about = aboutFromEvents(tab.events, a);
+      return {
+        id: a.id,
+        author: null,
+        createdAt: null,
+        about: [about.title, about.detail].filter(Boolean).join(" – "),
+        kind: a.kind,
+        ...(a.citation ? { citation: a.citation } : {}),
+        ...(a.note ? { note: a.note } : {}),
+        resolved: false,
+        replies: [],
+      };
+    }),
+  ];
+  const annotations = [...onePerTarget(sharedHere).map((c) => c.annotation), ...local];
   return {
     title: params.get("title") ?? "",
     tabTitle: tabs.length > 1 ? (tab.title ?? `Tab ${tabs.indexOf(tab) + 1}`) : null,
     revisions: state.lastRevision,
-    analysis: analyze(viewsFromEvents(tab.events), { annotations: await loadAnnotations(docId, tab.id) }),
+    analysis: analyze(viewsFromEvents(tab.events), { annotations }),
     outline: outlineOf(tab),
     contributors: parts.map((p) => ({
       // The same names as the panel: you are "You"; otherwise the main author is "The writer".
@@ -43,6 +79,8 @@ async function load(): Promise<ReportData | null> {
       share: p.share,
     })),
     livePastes: Number(params.get("signals") ?? 0),
+    comments,
+    commentsReadAt: shared?.at ?? null,
     generatedAt: Date.now(),
   };
 }

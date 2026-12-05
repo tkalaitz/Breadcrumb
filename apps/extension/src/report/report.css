@@ -219,6 +219,28 @@ html.report .logo-light {
 .report-muted {
   color: var(--text-2);
 }
+.report-comments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report-comments > li {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+  break-inside: avoid;
+}
+.report-comments p {
+  margin: 0 0 2px;
+}
+.report-comment-note {
+  white-space: pre-wrap;
+}
+.report-reply {
+  margin-top: 4px !important;
+  padding-left: 12px;
+  border-left: 2px solid var(--rule);
+  white-space: pre-wrap;
+}
 .report-nowrap {
   white-space: nowrap;
 }

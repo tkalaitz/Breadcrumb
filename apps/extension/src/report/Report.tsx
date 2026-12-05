@@ -1,4 +1,5 @@
 import type { Analysis, PasteEntry } from "@breadcrumb/analytics";
+import type { Annotation } from "@breadcrumb/protocol";
 import { isGone, placeOf } from "@breadcrumb/analytics";
 import {
   ANNOTATION_KIND_INFO,
@@ -45,7 +46,25 @@ export interface ReportData {
   contributors: { label: string; share: number }[];
   /** Pastes Breadcrumb recorded on this computer (writer's view only). */
   livePastes: number;
+  /** Every comment on this tab: the Doc's Google Docs comments that Breadcrumb wrote, then those only in this browser. */
+  comments: ReportComment[];
+  /** When the Doc's comments were last read from Google Docs, if they were. */
+  commentsReadAt: number | null;
   generatedAt: number;
+}
+
+export interface ReportComment {
+  id: string;
+  /** Who wrote it, as Google shows the name. Null for a comment saved only in this browser. */
+  author: string | null;
+  createdAt: number | null;
+  /** What it is about, in words: a paste, a session, a passage. */
+  about: string;
+  kind: Annotation["kind"];
+  citation?: string;
+  note?: string;
+  resolved: boolean;
+  replies: { author: string; text: string; createdAt: number }[];
 }
 
 const LEDGER_KIND: Record<PasteEntry["src"], string> = {
@@ -298,7 +317,7 @@ export function Report({ data }: { data: ReportData }) {
                         )}
                         {e.annotation && (
                           <span className="report-comment">
-                            Comment: {ANNOTATION_KIND_INFO[e.annotation.kind].label}
+                            Comment{authorOf(data, e.annotation.id)}: {ANNOTATION_KIND_INFO[e.annotation.kind].label}
                             {e.annotation.citation && ` · ${e.annotation.citation}`}
                             {e.annotation.note && ` · ${e.annotation.note}`}
                           </span>
@@ -348,6 +367,44 @@ export function Report({ data }: { data: ReportData }) {
         </table>
       </section>
 
+      <section>
+        <h2>Comments</h2>
+        <p className="report-note report-lead">
+          Comments that the writer and the reviewers added in Breadcrumb, to explain a paste, a session or a passage.
+          {data.commentsReadAt !== null &&
+            ` Breadcrumb saves them in the Doc's comments in Google Docs, with any replies written there. Read from Google Docs ${formatDay(data.commentsReadAt)} at ${formatTime(data.commentsReadAt)}.`}
+        </p>
+        {data.comments.length ? (
+          <ul className="report-comments">
+            {data.comments.map((c) => (
+              <li key={c.id}>
+                <p className="report-comment-head">
+                  <strong>{c.author ?? "Saved only in the browser that made this report"}</strong>
+                  {c.createdAt ? <span className="report-muted"> · {formatDateTime(c.createdAt)}</span> : null}
+                  {c.resolved && <span className="report-muted"> · Resolved in Google Docs</span>}
+                </p>
+                {c.about && <p className="report-muted">On: {c.about}</p>}
+                <p>
+                  <strong>{ANNOTATION_KIND_INFO[c.kind].label}</strong>
+                  {c.citation && ` · Source: ${c.citation}`}
+                </p>
+                {c.note && <p className="report-comment-note">{c.note}</p>}
+                {c.replies.map((r, i) => (
+                  <p key={i} className="report-reply">
+                    <strong>{r.author}</strong>
+                    <span className="report-muted"> · {formatDateTime(r.createdAt)}</span>
+                    <br />
+                    {r.text}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No one has added a comment.</p>
+        )}
+      </section>
+
       <section className="report-reading">
         <h2>How to read this report</h2>
         <p>
@@ -392,6 +449,12 @@ export function Report({ data }: { data: ReportData }) {
       </section>
     </article>
   );
+}
+
+/** " from Name" for a comment shared in the Doc. */
+function authorOf(data: ReportData, id: string): string {
+  const author = data.comments.find((c) => c.id === id)?.author;
+  return author ? ` from ${author}` : "";
 }
 
 /** Wraps an excerpt in quotation marks, unless it already starts with one (a pasted quotation, say). */

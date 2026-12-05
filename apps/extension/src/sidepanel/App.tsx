@@ -31,10 +31,8 @@ import {
   dropImport,
   forgetImport,
   KEEP_DAYS,
-  loadAnnotations,
   loadImport,
   loadTourSeen,
-  saveAnnotations,
   saveImport,
   saveTourSeen,
   sweepImports,
@@ -44,6 +42,7 @@ import { Tour } from "./Tour";
 import { TOUR } from "./tourSteps";
 import { InviteReviewer } from "./InviteReviewer";
 import { Analyzer } from "./analysis";
+import { aboutFromEvents, CommentsLine, commentsAbout, useDocComments } from "./comments";
 
 const CHUNK = 500;
 const POLL_MS = 8_000;
@@ -221,20 +220,20 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
 
   useEffect(() => setChosenTab(null), [info.docsTab]);
 
-  const [annotations, setAnnotations] = useState<Annotation[]>([]);
-  useEffect(() => {
-    if (tab) void loadAnnotations(info.docId, tab.id).then(setAnnotations);
-  }, [info.docId, tab?.id]);
-  const updateAnnotations = (next: Annotation[]) => {
-    setAnnotations(next);
-    if (tab) void saveAnnotations(info.docId, tab.id, next);
-  };
+  // Comments: Google Docs comments on the Doc once a Google account is connected, otherwise only in this browser.
+  const comments = useDocComments(bridge.comments, info.docId);
+  const annotations = useMemo(() => (tab ? comments.forTab(tab.id) : []), [comments.forTab, tab?.id]);
+  // What a comment that was only in this browser is about, in words, for its text in Google Docs.
+  const aboutOf = (tabId: string, a: Annotation) => aboutFromEvents(tabs.find((t) => t.id === tabId)?.events ?? [], a);
 
   const reading = sync.phase === "reading";
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   // The outline is read with the analysis, so its positions belong to the same text.
   const [outline, setOutline] = useState<Outline[]>([]);
   const [annotating, setAnnotating] = useState<AnnotationTarget | null>(null);
+  // Only its author can change a comment in Google Docs: someone else's opens to read.
+  const editing = annotating?.existing ? comments.byId.get(annotating.existing.id) : undefined;
+  const lockedBy = editing && !editing.mine ? editing.author : undefined;
   const pointer = usePointer(bridge, view.tabId, tab?.id ?? null);
   // The analysis runs in a background worker, so the panel stays responsive while a long Doc is worked out.
   const analyzer = useMemo(() => new Analyzer(), []);
@@ -277,8 +276,10 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
   }, []);
 
   // The report rebuilds this view from the history cached in this browser, as pages ready to save as a PDF.
-  const exportReport = () => {
+  const exportReport = async () => {
     if (!tab) return;
+    // The report reads the comments the panel saved: read them from Google Docs first, so the report has the latest.
+    await comments.refresh();
     const q = new URLSearchParams({
       doc: info.docId,
       tab: tab.id,
@@ -293,7 +294,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
     <Shell
       action={
         <>
-          <button type="button" className="button button-small" onClick={exportReport} disabled={!analysis || reading} data-tour="export">
+          <button type="button" className="button button-small" onClick={() => void exportReport()} disabled={!analysis || reading} data-tour="export">
             Export report
           </button>
           <button type="button" className="info-tip sp-help" onClick={() => setTouring(true)} disabled={!analysis} aria-label="Show the tour">
@@ -316,6 +317,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
         <h1 className="sp-title">{info.title || "Untitled document"}</h1>
         <SyncLine sync={sync} revisions={state.lastRevision} onRetry={onRetry} />
         <InviteReviewer bridge={bridge} tabId={view.tabId} />
+        <CommentsLine comments={comments} onShareLocal={() => void comments.shareLocal(aboutOf)} />
       </div>
 
       {/* Which Docs tab, when the Doc has more than one. */}
@@ -342,6 +344,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
           about={about(state.usedSignals.length)}
           locate={pointer.locate}
           onAnnotate={setAnnotating}
+          commentAuthor={(id) => comments.byId.get(id)?.author}
         >
           {tab && <Contributors state={state} tab={tab} signedInUser={info.signedInUser} scope={scope} />}
         </ProcessPanel>
@@ -354,9 +357,10 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
 
       <AnnotationDialog
         target={annotating}
-        about={["Breadcrumb saves this comment in this browser.", "For now, no one else sees it."]}
-        onSave={(a) => updateAnnotations([...annotations.filter((x) => x.id !== a.id), a])}
-        onRemove={(id) => updateAnnotations(annotations.filter((x) => x.id !== id))}
+        about={commentsAbout(comments)}
+        lockedBy={lockedBy}
+        onSave={(a) => tab && annotating && void comments.save(tab.id, a, { title: annotating.title, detail: annotating.detail })}
+        onRemove={(id) => tab && void comments.remove(tab.id, id)}
         onClose={() => setAnnotating(null)}
       />
 
@@ -376,7 +380,7 @@ function about(livePastes: number): TipContent {
           `Breadcrumb also saw ${plural(livePastes, "paste")} on this computer while the Doc was open, and labels that text “Pasted from elsewhere”. Only this computer knows about these pastes, so Breadcrumb on other computers shows that text as “Added all at once”.`,
         ]
       : []),
-    "Comments added in Breadcrumb stay in this browser. For now, no one else sees them.",
+    "Comments are shared in the Doc's comments in Google Docs once you connect your Google account. Until then, they stay in this browser.",
   ];
 }
 
@@ -384,7 +388,8 @@ const PRIVACY: TipContent = [
   "Breadcrumb uses your Google account to read the edit history of a Doc from Google.",
   "Breadcrumb records pastes while a Doc is open in this browser.",
   `This browser keeps a copy of each Doc's edit history for ${KEEP_DAYS} days after you last open the Doc.`,
-  "Breadcrumb sends no data to other servers.",
+  "If you connect your Google account, Breadcrumb adds your comments to the Doc's comments in Google Docs and reads the Breadcrumb comments that are already there. It reads and changes nothing else in your Google account.",
+  "Breadcrumb sends no data to any server other than Google's.",
 ];
 
 /**
