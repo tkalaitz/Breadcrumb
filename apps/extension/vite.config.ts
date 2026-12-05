@@ -7,6 +7,8 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   server: { port: 5174 },
+  // The analysis worker is an ES module, like the panel.
+  worker: { format: "es" },
   build: {
     outDir: "dist",
     emptyOutDir: true,

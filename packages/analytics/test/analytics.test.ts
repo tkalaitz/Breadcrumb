@@ -1,10 +1,24 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { replay, type Annotation, type EditEvent } from "@breadcrumb/protocol";
-import { analyze, buildAuthorship, composition, isGone, pacing, paragraphNumber, passageOf, promptChecks, timeOn, viewsFromEvents } from "../src";
+import { analyze, applyEventToSpans, buildAuthorship, composition, isGone, pacing, paragraphNumber, passageOf, placeOf, promptChecks, timeOn, viewsFromEvents } from "../src";
 import { eventLogArb } from "../../protocol/test/arbitraries";
 
 describe("authorship map", () => {
+  it("edits spans in place exactly as the reference functions rebuild them (no moves)", () => {
+    // buildAuthorship keeps its spans in a list edited in place, for speed on long histories. Without moves, the
+    // result must equal folding the plain reference functions over the history.
+    fc.assert(
+      fc.property(eventLogArb(undefined, 200), ({ events }) => {
+        const plain = events.map((e) => (e.src === "paste-internal" ? { ...e, src: "typed" as const } : e));
+        const views = viewsFromEvents(plain);
+        let expected: ReturnType<typeof buildAuthorship>["spans"] = [];
+        for (const v of views) for (const e of v.events) expected = applyEventToSpans(expected, e, v.index);
+        expect(buildAuthorship(views).spans).toEqual(expected);
+      }),
+    );
+  });
+
   it("always tiles the text exactly: contiguous, non-overlapping, full coverage", () => {
     fc.assert(
       fc.property(eventLogArb(undefined, 120), ({ events, text }) => {
@@ -140,6 +154,13 @@ describe("imported histories (blocks)", () => {
     expect(prompts.some((p) => /paste/i.test(p.message))).toBe(false);
   });
 
+  it("names a block that is almost the whole text as the text, not a paragraph", () => {
+    const ins = words(200, "big") + words(200, "more") + "a short typed note\n";
+    const events: EditEvent[] = [{ v: 1, seq: 0, t, pos: 0, del: 0, ins, src: "block" }];
+    const { prompts } = analyze(viewsFromEvents(events));
+    expect(prompts[0]!.message).toBe("All of the text appeared all at once (404 words) instead of being typed here. Where did you write it?");
+  });
+
   it("summarizes many blocks in a single prompt", () => {
     const { prompts } = analyze(viewsFromEvents(blockEvents(6)));
     expect(prompts).toHaveLength(1);
@@ -271,17 +292,26 @@ describe("pastes that are gone", () => {
   });
 });
 
+describe("placeOf", () => {
+  const text = "Title\none two three\nfour five six\nseven eight nine ten eleven twelve thirteen fourteen fifteen sixteen\n";
+  it("names one paragraph, a run of paragraphs, or the whole text", () => {
+    expect(placeOf(text, text.indexOf("four"), text.indexOf("six") + 3)).toBe("Paragraph 3");
+    expect(placeOf(text, text.indexOf("one"), text.indexOf("six") + 3)).toBe("Paragraphs 2–3");
+    expect(placeOf(text, 0, text.length)).toBe("All of the text");
+    expect(placeOf(text, text.indexOf("one"), text.length)).toBe("Almost all of the text");
+  });
+});
+
 describe("promptChecks", () => {
   it("names each check with the thresholds the rules use", () => {
     expect(promptChecks()).toEqual([
-      "A paste of 40 words or more",
-      "40 or more words added all at once",
+      "40 or more words that appeared all at once, such as a paste",
       "80% or more of the text written in one sitting, with almost no revising",
     ]);
   });
   it("adds the disclosure check only when there is a disclosure", () => {
-    expect(promptChecks(true)).toHaveLength(4);
-    expect(promptChecks(true)[3]).toMatch(/disclosure/);
+    expect(promptChecks(true)).toHaveLength(3);
+    expect(promptChecks(true)[2]).toMatch(/disclosure/);
   });
 });
 

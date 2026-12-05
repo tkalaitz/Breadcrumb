@@ -46,6 +46,11 @@ export interface HighlightRequest {
   at: LineHeight;
   /** "caution" draws it in orange (a question), "paste" in yellow (a paste or block); otherwise mint. */
   tone?: "caution" | "paste";
+  /**
+   * Pieces of the passage to paint each in its own colour, by where the text came from (typed, pasted, …), as the
+   * map's bars do. Offsets are within `quote`. Without them the passage is painted in one colour.
+   */
+  parts?: readonly { from: number; to: number; source: "typed" | "paste-external" | "block" | "annotated" | "other" }[];
   /** Snippets of the tab's text with their offsets, so the page can tell where it is and scroll straight there. */
   landmarks?: readonly { key: string; at: number }[];
 }

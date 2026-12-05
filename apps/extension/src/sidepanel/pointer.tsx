@@ -63,7 +63,7 @@ export function usePointer(bridge: Bridge, tabId: number, docsTab: string | null
         if (message) setNote({ id: target.id, message });
       };
       try {
-        const { quote, from, to, total, tone, landmarks } = target;
+        const { quote, from, to, total, tone, parts, landmarks } = target;
         const result = await bridge.request(tabId, {
           type: "bc:highlight",
           quote,
@@ -73,6 +73,7 @@ export function usePointer(bridge: Bridge, tabId: number, docsTab: string | null
           docsTab,
           at: heightOf(el),
           ...(tone ? { tone } : {}),
+          ...(parts?.length ? { parts } : {}),
           ...(landmarks ? { landmarks } : {}),
         });
         // A newer request, or the reader in the Doc, stopped this search: the panel already moved on.

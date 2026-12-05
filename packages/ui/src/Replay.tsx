@@ -3,7 +3,7 @@ import { Dialog } from "./Dialog";
 import { countWords, type Replay as ReplayModel, type ReplayMark } from "@breadcrumb/analytics";
 import type { Source } from "@breadcrumb/protocol";
 import { formatDateTime, plural } from "./format";
-import { TipHeading } from "./Tooltip";
+import { InfoTip } from "./Tooltip";
 
 /** Characters of draft shown before and after the writing point. */
 const BEFORE = 420;
@@ -266,20 +266,16 @@ export function ReplayCard({ replay, at, onSeek, playing, onPlaying, sessionStar
   ];
 
   return (
-    <div className="card replay">
-      <TipHeading
-        className="card-title"
-        label="About the replay"
-        tip={tip}
-        end={
-          <button type="button" className="link-button" onClick={() => setExpanded(true)}>
-            Open full draft
-          </button>
-        }
-      >
-        Replay
-      </TipHeading>
-      <p className="card-lead">Watch the draft being written, one edit at a time. Orange dots on the slider mark big jumps.</p>
+    // The panel's "Replay" section supplies the frame and the title.
+    <div className="replay">
+      <div className="replay-lead">
+        <p className="card-lead">
+          One edit at a time. Orange dots on the slider mark big jumps. <InfoTip label="About the replay" tip={tip} />
+        </p>
+        <button type="button" className="link-button" onClick={() => setExpanded(true)}>
+          Open full draft
+        </button>
+      </div>
       {whereLine}
       <div className="replay-text" ref={box} aria-hidden="true">
         {from > 0 && <span className="replay-elided">…</span>}

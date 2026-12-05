@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { analyze, viewsFromEvents, type Analysis } from "@breadcrumb/analytics";
+import type { Analysis } from "@breadcrumb/analytics";
 import {
   applyChangelog,
   applyLateSignals,
@@ -43,6 +43,7 @@ import { usePointer } from "./pointer";
 import { Tour } from "./Tour";
 import { TOUR } from "./tourSteps";
 import { InviteReviewer } from "./InviteReviewer";
+import { Analyzer } from "./analysis";
 
 const CHUNK = 500;
 const POLL_MS = 8_000;
@@ -87,7 +88,9 @@ function useDocHistory(bridge: Bridge) {
           applyLateSignals(state, signals);
         }
         if (changed) await saveImport(doc.docId, state);
-        patchDoc((v) => ({ version: v.version + 1, sync: { phase: "idle", checkedAt: Date.now() } }));
+        // The analysis reruns when `version` moves, which costs real time on a long Doc: move it only when the
+        // history changed, not on every check that finds nothing new.
+        patchDoc((v) => ({ version: changed ? v.version + 1 : v.version, sync: { phase: "idle", checkedAt: Date.now() } }));
       } catch (err) {
         if (err instanceof NotConnectedError) {
           setView({ kind: "not-connected", tabId: doc.tabId });
@@ -233,14 +236,31 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
   const [outline, setOutline] = useState<Outline[]>([]);
   const [annotating, setAnnotating] = useState<AnnotationTarget | null>(null);
   const pointer = usePointer(bridge, view.tabId, tab?.id ?? null);
+  // The analysis runs in a background worker, so the panel stays responsive while a long Doc is worked out.
+  const analyzer = useMemo(() => new Analyzer(), []);
+  useEffect(() => () => analyzer.dispose(), [analyzer]);
   useEffect(() => {
     if (reading || !tab) return;
-    const id = setTimeout(() => {
-      setAnalysis(tab.events.length ? analyze(viewsFromEvents(tab.events), { annotations }) : null);
-      setOutline(outlineOf(tab));
-    }, 0);
-    return () => clearTimeout(id);
-  }, [tab, version, annotations, reading]);
+    let current = true;
+    const outline = outlineOf(tab);
+    if (!tab.events.length) {
+      setAnalysis(null);
+      setOutline(outline);
+      return;
+    }
+    // A copy of the events as they are now: the history can change while the worker runs.
+    analyzer.run(tab.events.slice(), annotations).then(
+      (next) => {
+        if (!current || !next) return;
+        setAnalysis(next);
+        setOutline(outline);
+      },
+      (err) => console.error("Breadcrumb could not analyse this Doc", err),
+    );
+    return () => {
+      current = false;
+    };
+  }, [tab, version, annotations, reading, analyzer]);
 
   // The tour plays once in this browser, the first time a Doc's analysis is on screen. ?tour plays it anyway.
   const [touring, setTouring] = useState(false);

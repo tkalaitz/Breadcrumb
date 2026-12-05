@@ -1,5 +1,5 @@
 import type { Analysis, PasteEntry } from "@breadcrumb/analytics";
-import { isGone, paragraphNumber } from "@breadcrumb/analytics";
+import { isGone, placeOf } from "@breadcrumb/analytics";
 import {
   ANNOTATION_KIND_INFO,
   describeProcess,
@@ -54,6 +54,7 @@ const LEDGER_KIND: Record<PasteEntry["src"], string> = {
   block: "Added all at once",
 };
 
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const share = (s: number) => (s < 0.01 ? "under 1%" : `${Math.round(s * 100)}%`);
 
 /**
@@ -135,13 +136,13 @@ export function Report({ data }: { data: ReportData }) {
             {prompts.map((p) => (
               <li key={p.id}>
                 <span className="report-where">
-                  {p.anchor.type === "text" ? `Paragraph ${paragraphNumber(text, p.anchor.from)}` : "The whole Doc"}
+                  {p.anchor.type === "text" ? placeOf(text, p.anchor.from, p.anchor.to) : "The whole Doc"}
                 </span>
                 {p.message}
                 {p.passages && (
                   <span className="report-passages">
                     {" "}
-                    The passages: {listFormat.format(p.passages.map((x) => `paragraph ${paragraphNumber(text, x.from)} (${plural(x.words, "word")})`))}.
+                    The passages: {listFormat.format(p.passages.map((x) => `${lower(placeOf(text, x.from, x.to, x.words))} (${plural(x.words, "word")})`))}.
                   </span>
                 )}
               </li>

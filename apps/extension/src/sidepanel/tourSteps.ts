@@ -23,7 +23,7 @@ export const TOUR: TourStep[] = [
   {
     target: "sources",
     title: "Where the text came from",
-    body: "The bar shows how much of the text was typed and how much appeared all at once, for example from a paste. The bars under it show the same for each part of the Doc. Click a bar to see that part.",
+    body: "The bar shows how much of the text was typed and how much appeared all at once, for example from a paste. To see the same for each part of the Doc, open Section by section under More detail.",
   },
   {
     target: "invite",

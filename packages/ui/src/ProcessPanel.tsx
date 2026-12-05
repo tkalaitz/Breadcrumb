@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { excerpt, isGone, paragraphNumber, passageOf, Replay, type Analysis, type PasteEntry, type PromptPassage, type SessionView } from "@breadcrumb/analytics";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { excerpt, isGone, passageOf, placeOf, Replay, type Analysis, type PasteEntry, type PromptPassage, type SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
 import { ANNOTATION_KIND_INFO, GROUP_ORDER, groupOf, SOURCE_INFO, SOURCE_ORDER, type SourceGroup, type SourceKey } from "./sources";
@@ -20,7 +20,54 @@ import {
   type Outcome,
 } from "./summary";
 import { landmarksOf, type Landmark } from "./landmarks";
-import { Term, TipHeading, type TipContent } from "./Tooltip";
+import { InfoTip, Term, TipHeading, type TipContent } from "./Tooltip";
+
+/** What "writing time" means. One wording, wherever the panel defines it. */
+const WRITING_TIME_TIP = "Writing time is the time between edits. Breadcrumb does not count pauses of 2 minutes or more.";
+
+/**
+ * A detail section, closed at first: its title and a short count show, and a click opens it. The panel opens with
+ * only the summary, the questions, the sources and the chart, so a newcomer sees those first.
+ */
+function Fold({
+  title,
+  meta,
+  onToggle,
+  children,
+}: {
+  title: string;
+  meta?: ReactNode;
+  onToggle?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <details className="card fold" onToggle={onToggle && ((e) => onToggle(e.currentTarget.open))}>
+      <summary className="fold-summary">
+        <h3 className="card-title">{title}</h3>
+        {meta && <span className="fold-meta">{meta}</span>}
+        <svg className="fold-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
+
+/** The line that opens a section: what it shows, and its ⓘ for the details. */
+function Lead({ tip, label, children }: { tip?: TipContent; label?: string; children: ReactNode }) {
+  return (
+    <p className="card-lead">
+      {children}
+      {tip && (
+        <>
+          {" "}
+          <InfoTip label={label ?? "More about this"} tip={tip} />
+        </>
+      )}
+    </p>
+  );
+}
 
 interface Props {
   analysis: Analysis | null;
@@ -46,6 +93,11 @@ export interface LocateTarget {
   total: number;
   /** The colour it points in: "caution" (orange) for a question, "paste" (yellow) for a paste or block, else mint. */
   tone?: "caution" | "paste";
+  /**
+   * Pieces of the passage to paint each in its own colour, by where the text came from (typed, pasted, …), as the
+   * map's bars do. Offsets are within `quote`. Without them the passage is painted in one colour.
+   */
+  parts?: readonly { from: number; to: number; source: "typed" | "paste-external" | "block" | "annotated" | "other" }[];
   /** Snippets of the whole text with their offsets, so the page can scroll straight to the passage (see landmarks.ts). */
   landmarks?: readonly Landmark[];
 }
@@ -112,8 +164,12 @@ function PromptPassages({ id, passages, text, locate }: { id: string; passages: 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      {/* A real button, with a chevron that turns, so it reads as something that opens a list. */}
+      <button type="button" className="button button-small passages-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {open ? "Hide the passages" : `Show the ${passages.length} passages`}
+        <svg className="passages-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
       {open && (
         <ol className="prompt-passages">
@@ -125,7 +181,7 @@ function PromptPassages({ id, passages, text, locate }: { id: string; passages: 
                 className="prompt-passage"
               >
                 <span className="prompt-passage-where">
-                  Paragraph {paragraphNumber(text, x.from)} · {plural(x.words, "word")}
+                  {placeOf(text, x.from, x.to, x.words)} · {plural(x.words, "word")}
                 </span>
                 <span className="prompt-passage-quote">{quoted(excerpt(text.slice(x.from, x.to), 70))}</span>
               </Locatable>
@@ -157,8 +213,7 @@ function quoted(text: string): string {
 /** The card's own tip: what a row is, what each group means, and what a click does. */
 function ledgerTip(writer: boolean): TipContent {
   return [
-    "Each row is a chunk of text that appeared in a single edit: a paste, a move inside the Doc, or 100 or more characters added all at once. Typed text is not listed.",
-    "An “All at once” row is not necessarily a paste. It can also be voice typing, Smart Compose, an accepted suggestion, or text written in another app.",
+    "Point at a row's label (Pasted, Moved, All at once) to see what it means.",
     "Not changed since: 90% or more is still as it arrived. Changed or deleted since: the writer rewrote or deleted some or all of it later. For these rows, the line under the text says what is in the Doc now.",
     writer
       ? "Click a row to see its text in the Doc. If you wrote this, add a comment to say where the text came from."
@@ -319,14 +374,11 @@ function Ledger({
   };
 
   return (
-    <div className="card">
-      <TipHeading className="card-title" tip={ledgerTip(Boolean(onAnnotate))} label="About this list">
-        Text that wasn't typed
-      </TipHeading>
-      <p className="card-lead">
-        Each row is a chunk of text that appeared in a single edit: pasted in, moved from another part of the Doc, or added all at once. The list
-        also shows whether the writer changed it afterwards. Typed text is not listed.
-      </p>
+    <>
+      <Lead tip={ledgerTip(Boolean(onAnnotate))} label="About this list">
+        Chunks of text that appeared in a single edit: pasted in, moved from another part of the Doc, or added all at once. Typed text is
+        not listed.
+      </Lead>
       {ledger.length === 0 ? (
         <p className="muted">None. All of the text was typed in the Doc.</p>
       ) : (
@@ -356,7 +408,7 @@ function Ledger({
           )}
         </>
       )}
-    </div>
+    </>
   );
 }
 
@@ -383,6 +435,21 @@ function AnnotationChip({ annotation, onEdit }: { annotation: Annotation; onEdit
   );
 }
 
+/** The pieces of [from, to) by source group, offsets from `from`, neighbours of the same group joined: the bar's colours, in place. */
+function sourceParts(analysis: Analysis, from: number, to: number): NonNullable<LocateTarget["parts"]> {
+  const parts: { from: number; to: number; source: SourceGroup }[] = [];
+  for (const s of [...analysis.spans].sort((a, b) => a.start - b.start)) {
+    const a = Math.max(s.start, from);
+    const b = Math.min(s.end, to);
+    if (b <= a) continue;
+    const source: SourceGroup = s.ann ? "annotated" : groupOf(s.src);
+    const last = parts[parts.length - 1];
+    if (last && last.source === source && last.to >= a - from) last.to = b - from;
+    else parts.push({ from: a - from, to: b - from, source });
+  }
+  return parts;
+}
+
 /** How many sessions show before "Show all". */
 const SESSION_PREVIEW = 5;
 
@@ -395,27 +462,45 @@ const ROLE_LABEL: Record<string, string> = { title: "Title", contents: "Contents
 const groupName = (g: SourceGroup) => (g === "other" ? "Other" : SOURCE_INFO[g].label);
 
 /**
- * Where in the Doc each kind of text is: one bar per paragraph (or section), top to bottom as in the Doc. A bar's
- * length is the passage's length, and its colours are its mix of sources, as in the Text sources bar above it. A click
- * points at the passage in the Doc. (Questions have their own card, so the map leaves them out.)
+ * The Doc section by section (or paragraph by paragraph), most writing time first: one bar per passage, as long as the passage,
+ * coloured by where its text came from (as in the sources bar), and the writing time spent on it at the end. Under
+ * them, the time spent on text that was later deleted. A click points at the passage in the Doc. (Questions have
+ * their own card, so the map leaves them out.)
  */
-function DocMap({ analysis, outline, locate }: { analysis: Analysis; outline: readonly OutlineEntry[] | undefined; locate: LocateProps | undefined }) {
+function SectionMap({
+  analysis,
+  map,
+  locate,
+}: {
+  analysis: Analysis;
+  map: ReturnType<typeof passageMap>;
+  locate: LocateProps | undefined;
+}) {
   const [expanded, setExpanded] = useState(false);
-  const map = passageMap(analysis, outline);
-  if (map.passages.length < 2) return null;
   const unit = map.kind === "sections" ? "section" : "paragraph";
+  const rows = passageTimes(map, analysis).sort((a, b) => b.ms - a.ms);
+  const deleted = analysis.timeSpent.onDeletedMs;
   const longest = Math.max(...map.passages.map((p) => p.words), 1);
-  const shown = expanded ? map.passages : map.passages.slice(0, MAP_PREVIEW);
+  const shown = expanded ? rows : rows.slice(0, MAP_PREVIEW);
   const total = analysis.text.length;
+  const hasMinor = map.passages.some((p) => p.role === "title" || p.role === "contents" || p.role === "heading");
+  const layout = unit === "section" ? " is-sections" : map.passages.some((p) => p.role) ? " has-words" : "";
   return (
-    <div className="doc-map">
-      <h4 className="doc-map-title">The same, {unit} by {unit}</h4>
-      <ol
-        className={
-          unit === "section" ? "doc-map-rows is-sections" : map.passages.some((p) => p.role) ? "doc-map-rows has-words" : "doc-map-rows"
-        }
+    <>
+      <Lead
+        label="About this view"
+        tip={[
+          `The ${unit} with the most writing time comes first. A longer bar is a longer ${unit}. Its colours show where its text came from, as in “Where the text came from”.`,
+          ...(hasMinor ? ["A thin bar is the title, a table of contents, or a heading with no text under it."] : []),
+          `The time at the end is the writing time spent on that ${unit}. ${WRITING_TIME_TIP}`,
+          "Time spent deleting counts for the text just before the deletion. Text that was moved counts where it is now.",
+        ]}
       >
-        {shown.map((p) => {
+        {`Each ${unit} with the writing time spent on it, most time first.`}
+        {locate && ` Click a bar to see that ${unit} in the Doc.`}
+      </Lead>
+      <ol className={`doc-map-rows time-rows${layout}`}>
+        {shown.map(({ passage: p, ms }) => {
           const parts = GROUP_ORDER.map((g) => ({ g, chars: p.sources.filter((x) => groupOf(x.key) === g).reduce((n, x) => n + x.chars, 0) })).filter(
             (x) => x.chars > 0,
           );
@@ -427,7 +512,7 @@ function DocMap({ analysis, outline, locate }: { analysis: Analysis; outline: re
           return (
             <li key={p.id} className={minor ? "is-minor" : undefined}>
               <Locatable
-                target={{ id: p.id, quote: analysis.text.slice(p.from, p.to), from: p.from, to: p.to, total }}
+                target={{ id: p.id, quote: analysis.text.slice(p.from, p.to), from: p.from, to: p.to, total, parts: sourceParts(analysis, p.from, p.to) }}
                 locate={locate}
                 className="doc-map-row"
                 bare
@@ -442,76 +527,12 @@ function DocMap({ analysis, outline, locate }: { analysis: Analysis; outline: re
                     ))}
                   </span>
                 </span>
-                <span className="sr-only">
-                  {`${spoken}: ${plural(p.words, "word")}, ${parts.map((x) => `${groupName(x.g)} ${percent(x.chars, all)}`).join(", ")}`}
-                  .
-                </span>
-              </Locatable>
-            </li>
-          );
-        })}
-      </ol>
-      {map.passages.length > MAP_PREVIEW && (
-        <button type="button" className="link-button card-more" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
-          {expanded ? "Show fewer" : `Show all ${map.passages.length}`}
-        </button>
-      )}
-      <p className="doc-map-key">
-        One bar for each {unit}, from the top of the Doc. A longer bar is a longer {unit}.
-        {map.passages.some((p) => p.role === "title" || p.role === "contents" || p.role === "heading") &&
-          " A thin bar is the title, a table of contents, or a heading with no text under it."}
-        {locate && ` Click a bar to see that ${unit} in the Doc.`}
-      </p>
-    </div>
-  );
-}
-
-/**
- * Writing time for each section (or paragraph), top to bottom as in the Doc, then the time spent on text that was
- * later deleted. Meant mostly for writers looking back at their own process: where the time went. A bar's length is
- * the time; a click points at the passage in the Doc.
- */
-function TimeBySection({ analysis, outline, locate }: { analysis: Analysis; outline: readonly OutlineEntry[] | undefined; locate: LocateProps | undefined }) {
-  const [expanded, setExpanded] = useState(false);
-  const map = passageMap(analysis, outline);
-  if (map.passages.length < 2) return null;
-  const unit = map.kind === "sections" ? "section" : "paragraph";
-  const rows = passageTimes(map, analysis);
-  const deleted = analysis.timeSpent.onDeletedMs;
-  const longest = Math.max(...rows.map((r) => r.ms), deleted, 1);
-  const shown = expanded ? rows : rows.slice(0, MAP_PREVIEW);
-  const total = analysis.text.length;
-  return (
-    <div className="card">
-      <TipHeading
-        className="card-title"
-        label="About writing time"
-        tip={[
-          "Writing time is the time between edits. Breadcrumb does not count pauses of 2 minutes or more.",
-          "Time spent deleting counts for the text just before the deletion. Text that was moved counts where it is now.",
-          "Time spent reading, thinking or planning away from the keyboard doesn't show in the edit history, so it isn't here.",
-        ]}
-      >
-        {`Time spent on each ${unit}`}
-      </TipHeading>
-      <p className="card-lead">How the writing time was split across the Doc, from the top. Only time spent typing, pasting or deleting counts.</p>
-      <ol className={unit === "section" ? "doc-map-rows time-rows is-sections" : map.passages.some((p) => p.role) ? "doc-map-rows time-rows has-words" : "doc-map-rows time-rows"}>
-        {shown.map(({ passage: p, ms }) => {
-          const label = ROLE_LABEL[p.role ?? ""] ?? (p.number !== null ? `¶${p.number}` : p.title);
-          const spoken = ROLE_LABEL[p.role ?? ""] ?? (p.number !== null ? `Paragraph ${p.number}` : p.title);
-          return (
-            <li key={p.id}>
-              <Locatable target={{ id: `t:${p.id}`, quote: analysis.text.slice(p.from, p.to), from: p.from, to: p.to, total }} locate={locate} className="doc-map-row" bare>
-                <span className="doc-map-label" aria-hidden="true">
-                  {label}
-                </span>
-                <span className="doc-map-track" aria-hidden="true">
-                  <span className="time-bar" style={{ width: `${ms ? Math.max(2, (ms / longest) * 100) : 0}%` }} />
-                </span>
                 <span className="time-value" aria-hidden="true">
                   {formatDuration(ms)}
                 </span>
-                <span className="sr-only">{`${spoken}: ${formatDuration(ms)}.`}</span>
+                <span className="sr-only">
+                  {`${spoken}: ${plural(p.words, "word")}, ${parts.map((x) => `${groupName(x.g)} ${percent(x.chars, all)}`).join(", ")}, ${formatDuration(ms)} of writing time.`}
+                </span>
               </Locatable>
             </li>
           );
@@ -527,28 +548,31 @@ function TimeBySection({ analysis, outline, locate }: { analysis: Analysis; outl
           <div className="doc-map-row">
             <span className="locate-text">
               <span className="doc-map-label">Deleted text</span>
-              <span className="doc-map-track" aria-hidden="true">
-                <span className="time-bar" style={{ width: `${Math.max(2, (deleted / longest) * 100)}%` }} />
-              </span>
+              <span className="doc-map-track muted small">no longer in the Doc</span>
               <span className="time-value">{formatDuration(deleted)}</span>
             </span>
           </div>
         </div>
       )}
-      <p className="doc-map-key">
-        {deleted >= 30_000 && "Deleted text is writing that is no longer in the Doc. "}
-        {locate && `Click a bar to see that ${unit} in the Doc.`}
-      </p>
-    </div>
+    </>
   );
 }
 
 export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about, children, locate }: Props) {
   const [allSessions, setAllSessions] = useState(false);
   // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
-  const replay = useMemo(() => (analysis ? new Replay(analysis.views) : null), [analysis?.views]);
+  // Building it replays every edit, which takes a while on a long Doc, so it waits until its section is opened.
+  const [replayOpen, setReplayOpen] = useState(false);
+  const replay = useMemo(() => (analysis && replayOpen ? new Replay(analysis.views) : null), [analysis?.views, replayOpen]);
   const [replayAt, setReplayAt] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  // The first click that points at a passage needs the text's landmarks: work them out while the panel is idle.
+  const text0 = analysis?.text;
+  useEffect(() => {
+    if (!text0 || !locate || typeof requestIdleCallback !== "function") return;
+    const id = requestIdleCallback(() => landmarksOf(text0), { timeout: 5000 });
+    return () => cancelIdleCallback(id);
+  }, [text0, Boolean(locate)]);
   const heading = (
     <TipHeading as="h2" id="process-title" className="panel-title" tip={about}>
       Summary
@@ -565,6 +589,8 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
   }
 
   const { pacing, rhythm, composition, ledger, prompts, views, text } = analysis;
+  // The same test as Replay's own (every session readable, more than one edit), without building it.
+  const replayable = views.every((v) => !v.elided && !v.checkpoint) && views.reduce((n, v) => n + v.events.length, 0) > 1;
   const canReplay = replay !== null && replay.replayable && replay.steps.length > 1;
   const shownAt = canReplay ? Math.min(replayAt ?? replay.length - 1, replay.length - 1) : 0;
   const playhead = canReplay && replayAt !== null ? (shownAt > 0 ? replay.steps[shownAt - 1]!.x : 0) : undefined;
@@ -620,6 +646,9 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
     return { id: `l:${e.seq}`, quote: text.slice(from, to), from, to, total: text.length, tone: "paste" };
   };
 
+  const map = passageMap(analysis, outline);
+  const unit = map.kind === "sections" ? "section" : "paragraph";
+
   return (
     <section className="panel" aria-labelledby="process-title">
       {heading}
@@ -627,51 +656,13 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
         {describeProcess(analysis).join(" ")}
       </p>
 
-      {/* The overview: the whole writing process in one picture, before the details. */}
-      <div className="card">
-        <TipHeading
-          className="card-title"
-          label="About this chart"
-          tip={[
-            "The line shows the number of words in the draft. Left to right is writing time. Breadcrumb does not count pauses of 2 minutes or more.",
-            "Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions.",
-            "Each dashed line shows the start of a new session. A date under the chart marks the first session of that day.",
-          ]}
-        >
-          Word count over time
-        </TipHeading>
-        <DraftGrowth
-          analysis={analysis}
-          playhead={playhead}
-          extra={
-            <Term tip="How much the writer revised: the number of characters deleted for each 100 characters added.">
-              {plural(Math.round(rhythm.deletionRatio * 100), "character")} deleted per 100 added
-            </Term>
-          }
-        />
-      </div>
-
-      {canReplay && (
-        <ReplayCard
-          replay={replay}
-          at={shownAt}
-          onSeek={setReplayAt}
-          playing={playing}
-          onPlaying={setPlaying}
-          sessionStart={(i) => views[i]?.start ?? 0}
-          sessionCount={views.length}
-        />
-      )}
-
-      {children}
-
+      {/* What a reader needs first: the questions, where the text came from, and the whole process in one picture. */}
       {/* Always shown, with what Breadcrumb checked for: an empty card reads as checked, not as missing. */}
       <div className="card" data-tour="questions">
         <TipHeading
           className="card-title"
           label="About these questions"
           tip={[
-            "Each question marks a place where the edit history shows what happened, but not why. For example, a long paste or a large chunk of text added all at once.",
             "Questions say “you” to the writer. A reviewer can ask them. The writer can add a comment to answer one before anyone asks.",
             "Text that the writer has already commented on doesn't raise a question.",
           ]}
@@ -730,32 +721,76 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
             </li>
           ))}
         </ul>
-        {groups.some((g) => g.key === "block") && (
-          <p className="card-note">
-            “Added all at once” means a chunk of text appeared in a single edit. Google's edit history doesn't say how. It can be a paste, but it
-            can also be voice typing, Smart Compose, an accepted suggestion, or text written in another app.
-          </p>
-        )}
-        <DocMap analysis={analysis} outline={outline} locate={pointer} />
       </div>
 
-      <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} targetFor={ledgerTarget} locate={pointer} text={text} />
-
-      <TimeBySection analysis={analysis} outline={outline} locate={pointer} />
-
+      {/* The overview: the whole writing process in one picture, before the details. */}
       <div className="card">
         <TipHeading
           className="card-title"
-          tip="A new session starts after a break of 10 minutes or more."
-          end={
-            <Term tip={["The time spent writing.", "Breadcrumb does not count pauses of 2 minutes or more."]}>
-              {formatDuration(pacing.totalActiveMs)} of writing
+          label="About this chart"
+          tip={[
+            "The line shows the number of words in the draft. Left to right is writing time. Breadcrumb does not count pauses of 2 minutes or more.",
+            "Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions.",
+            "Each dashed line shows the start of a new session. A date under the chart marks the first session of that day.",
+          ]}
+        >
+          Word count over time
+        </TipHeading>
+        <DraftGrowth
+          analysis={analysis}
+          playhead={playhead}
+          extra={
+            <Term tip="How much the writer revised: the number of characters deleted for each 100 characters added.">
+              {plural(Math.round(rhythm.deletionRatio * 100), "character")} deleted per 100 added
             </Term>
           }
+        />
+      </div>
+
+      {children}
+
+      {/* The details, closed until asked for. */}
+      <h3 className="fold-group">More detail</h3>
+
+      {map.passages.length >= 2 && (
+        <Fold title={`${unit === "section" ? "Section" : "Paragraph"} by ${unit}`} meta={plural(map.passages.length, unit)}>
+          <SectionMap analysis={analysis} map={map} locate={pointer} />
+        </Fold>
+      )}
+
+      {replayable && (
+        <Fold
+          title="Replay"
+          meta="Watch the draft being written"
+          // Closed, the replay stops, and the chart drops its line for the replayed moment.
+          onToggle={(open) => {
+            setReplayOpen(open);
+            if (!open) {
+              setPlaying(false);
+              setReplayAt(null);
+            }
+          }}
         >
-          Sessions
-        </TipHeading>
-        <p className="card-lead">A session is one sitting. A break of 10 minutes or more starts a new session.</p>
+          {canReplay && (
+          <ReplayCard
+            replay={replay}
+            at={shownAt}
+            onSeek={setReplayAt}
+            playing={playing}
+            onPlaying={setPlaying}
+            sessionStart={(i) => views[i]?.start ?? 0}
+            sessionCount={views.length}
+          />
+          )}
+        </Fold>
+      )}
+
+      <Fold title="Text that wasn't typed" meta={ledger.length ? plural(ledger.length, "chunk") : "None"}>
+        <Ledger ledger={ledger} onAnnotate={onAnnotate && ((seq) => onAnnotate(pasteTarget(seq)))} targetFor={ledgerTarget} locate={pointer} text={text} />
+      </Fold>
+
+      <Fold title="Sessions" meta={`${plural(pacing.sessions.length, "session")} · ${formatDuration(pacing.totalActiveMs)} of writing`}>
+        <Lead>A session is one sitting. A break of 10 minutes or more starts a new session.</Lead>
         <WritingDays sessions={pacing.sessions} />
         <ol className="session-list">
           {sessions.map((s) => {
@@ -802,7 +837,7 @@ export function ProcessPanel({ analysis, outline, annotations, onAnnotate, about
             {allSessions ? "Show fewer" : `Show all ${pacing.sessions.length}`}
           </button>
         )}
-      </div>
+      </Fold>
     </section>
   );
 }

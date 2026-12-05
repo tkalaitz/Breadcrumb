@@ -16,7 +16,7 @@ const listFormat = new Intl.ListFormat("en", { style: "long", type: "conjunction
 import type { Span, SpanSource } from "./authorship";
 import { passageOf, type PasteEntry } from "./ledger";
 import type { RevisionRhythm } from "./rhythm";
-import { countWords, paragraphNumber } from "./util";
+import { countWords, placeOf } from "./util";
 
 export type PromptRule = "large-external-paste" | "large-block" | "large-blocks-summary" | "single-sitting" | "disclosure-outside-policy";
 
@@ -78,11 +78,16 @@ export function promptChecks(withDisclosure = false): string[] {
   const words = PROMPT_THRESHOLDS.externalPasteWords;
   const share = Math.round(PROMPT_THRESHOLDS.singleSittingShare * 100);
   return [
-    `A paste of ${words} words or more`,
-    `${words} or more words added all at once`,
+    `${words} or more words that appeared all at once, such as a paste`,
     `${share}% or more of the text written in one sitting, with almost no revising`,
     ...(withDisclosure ? ["AI uses in the writer's disclosure that the assignment policy doesn't allow"] : []),
   ];
+}
+
+/** "Paragraph 2 contains 60 words that were pasted in", or "Almost all of the text (5,426 words) was pasted in". */
+function pastedMessage(place: string, words: number): string {
+  if (place.endsWith("of the text")) return `${place} (${words} words) was pasted in. Where is it from?`;
+  return `${place} ${place.startsWith("Paragraphs") ? "contain" : "contains"} ${words} words that were pasted in. Where are they from?`;
 }
 
 export interface PromptInput {
@@ -109,7 +114,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
     prompts.push({
       id: `large-external-paste:${entry.seq}`,
       rule: "large-external-paste",
-      message: `Paragraph ${paragraphNumber(finalText, from)} contains ${words} words that were pasted in. Where are they from?`,
+      message: pastedMessage(placeOf(finalText, from, to, words), words),
       anchor: makeTextAnchor(finalText, from, to),
     });
   }
@@ -134,7 +139,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
     prompts.push({
       id: "large-blocks-summary",
       rule: "large-blocks-summary",
-      message: `${share}% of this text appeared all at once instead of being typed here, in ${blocks.length} chunks of 40 or more words. Did you write it somewhere else first?`,
+      message: `${share}% of this text appeared all at once instead of being typed here, in ${blocks.length} chunks of ${PROMPT_THRESHOLDS.externalPasteWords} or more words. Did you write it somewhere else first?`,
       anchor: { type: "general" },
       passages: blocks.map((b) => ({ seq: b.entry.seq, from: b.from, to: b.to, words: b.words })).sort((a, b) => a.from - b.from),
     });
@@ -143,7 +148,7 @@ export function conversationPrompts(input: PromptInput): ConversationPrompt[] {
       prompts.push({
         id: `large-block:${b.entry.seq}`,
         rule: "large-block",
-        message: `Paragraph ${paragraphNumber(finalText, b.from)} appeared all at once (${b.words} words) instead of being typed here. Where did you write it?`,
+        message: `${placeOf(finalText, b.from, b.to, b.words)} appeared all at once (${b.words} words) instead of being typed here. Where did you write it?`,
         anchor: makeTextAnchor(finalText, b.from, b.to),
       });
     }

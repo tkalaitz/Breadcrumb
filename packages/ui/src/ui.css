@@ -273,6 +273,84 @@ h3 {
 .card-more {
   margin-top: 10px;
 }
+/* "More detail": the closed sections under the overview. A quiet label, so it reads as a divider. */
+.fold-group {
+  margin: 8px 0 -4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+/* A detail section: closed, only its title, a short count and a chevron show. The whole row opens it. */
+.fold {
+  padding: 0;
+}
+.fold-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius);
+}
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+.fold-summary:hover .card-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fold-summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.fold-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.fold-chevron {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  color: var(--text-2);
+  transition: transform 160ms ease-out;
+}
+.fold[open] > .fold-summary .fold-chevron {
+  transform: rotate(180deg);
+}
+.fold-body {
+  padding: 0 16px 16px;
+}
+.fold-body > .card-lead,
+.replay-lead .card-lead {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.fold-body > .card-lead .info-tip,
+.replay-lead .info-tip {
+  vertical-align: -3px;
+}
+.replay-lead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.replay-lead .link-button {
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-chevron {
+    transition: none;
+  }
+}
+
 /* A short explanation of a term, where the reader meets it. */
 .card > .card-note {
   margin: 10px 0 0;
@@ -322,6 +400,20 @@ h3 {
   padding-left: 18px;
   display: grid;
   gap: 2px;
+}
+/* "Show the N passages": a button with a chevron that turns when the list is open. */
+.passages-chevron {
+  flex: none;
+  color: var(--text-2);
+  transition: transform 160ms ease-out;
+}
+.passages-toggle[aria-expanded="true"] .passages-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .passages-chevron {
+    transition: none;
+  }
 }
 /* The passages behind a question about many blocks: one row each, with where it is and how it starts. */
 .prompt-passages {

@@ -10,6 +10,7 @@
  */
 
 import { emptyMap, learn, meetingHeight, type LineHeight, type ScreenMap } from "./meeting";
+import { matchPassage } from "./passageMatch";
 
 interface Run {
   text: string;
@@ -35,7 +36,12 @@ interface Rect {
   top: number;
   width: number;
   height: number;
+  /** A colour of its own, for a passage painted by where its text came from. */
+  source?: Source;
 }
+
+type Source = "typed" | "paste-external" | "block" | "annotated" | "other";
+type Part = { from: number; to: number; source: Source };
 
 type PageRequest =
   | {
@@ -48,6 +54,7 @@ type PageRequest =
       docsTab: string | null;
       at: LineHeight;
       tone?: "caution" | "paste";
+      parts?: Part[];
       landmarks?: { key: string; at: number }[];
     }
   | { type: "line"; at: LineHeight }
@@ -62,6 +69,15 @@ const TONES = {
   data: { line: "#37957c", tint: "rgba(91,207,176,.24)" },
   caution: { line: "#d9620f", tint: "rgba(242,140,56,.24)" },
   paste: { line: "#b38600", tint: "rgba(250,204,21,.3)" },
+};
+// By where the text came from, as in the panel's bars: typed mint, pasted yellow, added all at once pale yellow,
+// labelled grey, anything else light grey.
+const SOURCES: Record<Source, { line: string; tint: string }> = {
+  typed: TONES.data,
+  "paste-external": { line: "#b38600", tint: "rgba(250,204,21,.38)" },
+  block: { line: "#d9a300", tint: "rgba(240,213,127,.34)" },
+  annotated: { line: "#8a8a8a", tint: "rgba(150,150,150,.26)" },
+  other: { line: "#8a8a8a", tint: "rgba(200,200,200,.3)" },
 };
 const runs = new Map<HTMLCanvasElement, Run[]>();
 
@@ -177,46 +193,44 @@ function indexLines(lines: Line[]): Index {
   return { norm, at };
 }
 
-/** Snippet lengths to try, long first. A table or list that Docs draws in a different order still has a line that matches. */
-const KEYS = [48, 24];
-
 /**
- * Where the passage is painted, as one rectangle per line. Looks for snippets from several places in the passage
- * (long ones first), then extends the match as far as the painted text agrees.
+ * Where the passage is painted, as one rectangle per line. Finds the passage among the painted letters, in pieces when
+ * the page draws something between its parts (a page break's footer and header, list numbers): see passageMatch.ts.
  */
-function locate(quote: string): Rect[] | null {
+function locate(quote: string, parts?: readonly Part[]): Rect[] | null {
   const want = normalize(quote);
   if (want.length < 4) return null;
   const lines = paintedLines();
   const { norm, at } = indexLines(lines);
-  for (const size of KEYS) {
-    const len = Math.min(size, want.length);
-    const last = want.length - len;
-    const step = Math.max(len, Math.ceil(last / 6));
-    for (let s = 0; ; s = Math.min(last, s + step)) {
-      const key = want.slice(s, s + len);
-      const hit = norm.indexOf(key);
-      if (hit >= 0) {
-        // Extend backwards and forwards while the painted text still matches the passage.
-        let a = hit;
-        let wi = s;
-        while (a > 0 && wi > 0 && norm[a - 1] === want[wi - 1]) {
-          a--;
-          wi--;
-        }
-        let b = hit + key.length;
-        let wj = s + key.length;
-        while (b < norm.length && wj < want.length && norm[b] === want[wj]) {
-          b++;
-          wj++;
-        }
-        return rectsFor(lines, at[a]!, at[b - 1]!);
-      }
-      if (s >= last) break;
-    }
-    if (len === want.length) break;
+  const segments = matchPassage(norm, want);
+  if (!segments) return null;
+  const whole = () => segments.flatMap((g) => rectsFor(lines, at[g.a]!, at[g.b - 1]!));
+  if (!parts?.length) return whole();
+  // Each piece in its own colour: where it starts and ends among the passage's letters, kept inside each match.
+  const n = normalizedOffsets(quote);
+  const rects = segments.flatMap((g) =>
+    parts.flatMap((p) => {
+      const ns = Math.max(n[p.from]!, g.wi);
+      const ne = Math.min(n[p.to]!, g.wj);
+      if (ne <= ns) return [];
+      return rectsFor(lines, at[g.a + ns - g.wi]!, at[g.a + ne - 1 - g.wi]!).map((r) => ({ ...r, source: p.source }));
+    }),
+  );
+  return rects.length ? rects : whole();
+}
+
+/** For each offset in `text` (and its end), how many of normalize()'s letters come before it. */
+function normalizedOffsets(text: string): number[] {
+  const out: number[] = [];
+  let n = 0;
+  let i = 0;
+  for (const ch of text) {
+    for (let k = 0; k < ch.length; k++) out[i + k] = n;
+    for (const low of ch.toLowerCase()) if (WORD.test(low)) n++;
+    i += ch.length;
   }
-  return null;
+  out[i] = n;
+  return out;
 }
 
 function rectsFor(lines: Line[], [l0, c0]: [number, number], [l1, c1]: [number, number]): Rect[] {
@@ -337,6 +351,7 @@ const SVG = "http://www.w3.org/2000/svg";
 
 interface Highlight {
   quote: string;
+  parts: Part[] | undefined;
   at: LineHeight;
   layer: HTMLElement;
   marks: HTMLElement;
@@ -353,7 +368,7 @@ function el<K extends keyof SVGElementTagNameMap>(name: K, attrs: Record<string,
   return node;
 }
 
-function open(quote: string, at: LineHeight, tone: string): Highlight {
+function open(quote: string, parts: Part[] | undefined, at: LineHeight, tone: string): Highlight {
   // A colour this copy doesn't know (a newer panel talking to an older page) falls back to mint rather than failing.
   const { line, tint } = TONES[tone as keyof typeof TONES] ?? TONES.data;
   const layer = document.createElement("div");
@@ -381,7 +396,7 @@ function open(quote: string, at: LineHeight, tone: string): Highlight {
   svg.append(path, dot);
   layer.append(style, marks, svg);
   document.documentElement.appendChild(layer);
-  return { quote, at, layer, marks, svg, path, dot, frame: 0 };
+  return { quote, parts, at, layer, marks, svg, path, dot, frame: 0 };
 }
 
 function draw(h: Highlight, rects: Rect[] | null): void {
@@ -392,6 +407,9 @@ function draw(h: Highlight, rects: Rect[] | null): void {
   rects.forEach((r, i) => {
     const mark = (h.marks.children[i] as HTMLElement | undefined) ?? h.marks.appendChild(document.createElement("div"));
     mark.className = "bc-mark";
+    const own = r.source ? SOURCES[r.source] : null;
+    mark.style.background = own ? own.tint : "";
+    mark.style.borderBottomColor = own ? own.line : "";
     mark.style.left = `${r.left - 2}px`;
     mark.style.top = `${r.top}px`;
     mark.style.width = `${r.width + 4}px`;
@@ -420,7 +438,7 @@ function schedule(): void {
   active.frame = requestAnimationFrame(() => {
     if (!active) return;
     active.frame = 0;
-    draw(active, locate(active.quote));
+    draw(active, locate(active.quote, active.parts));
   });
 }
 
@@ -470,8 +488,8 @@ async function handle(req: PageRequest): Promise<void> {
   if (!rects) return post({ __bc: "result", id: req.id, found: false, reason: "missing" });
   await bringIntoView(req.quote, rects);
   if (mine !== latest) return post({ __bc: "result", id: req.id, found: false, reason: "superseded" });
-  active = open(req.quote, req.at, req.tone ?? "data");
-  draw(active, locate(req.quote));
+  active = open(req.quote, req.parts, req.at, req.tone ?? "data");
+  draw(active, locate(req.quote, req.parts));
   post({ __bc: "result", id: req.id, found: true });
 }
 

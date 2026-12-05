@@ -94,20 +94,182 @@ function sliceSpans(spans: readonly Span[], from: number, to: number): Span[] {
   return out;
 }
 
-/** Inserts text whose characters bring their own origins: `pieces` cover [0, len) exactly. */
-function insertPieces(spans: readonly Span[], pos: number, len: number, pieces: readonly Span[]): Span[] {
-  const out: Span[] = [];
-  for (const s of spans) {
-    if (s.end <= pos) out.push(s);
-    else if (s.start >= pos) out.push({ ...s, start: s.start + len, end: s.end + len });
-    else {
-      out.push({ ...s, end: pos });
-      out.push({ ...s, start: pos + len, end: s.end + len });
+/**
+ * The spans of the text as it changes, edited in place. An edit replaces only the spans it touches and shifts the ones
+ * after it, then merges neighbours of the same origin around it. The result is the same as the functions above
+ * (which rebuild and sort the whole list on every edit, too slow for long histories): the list is merged after every
+ * edit, so only the spans next to the edit can become mergeable.
+ */
+class SpanList {
+  items: Span[] = [];
+
+  /** The index of the first span that ends after `pos`. */
+  private after(pos: number): number {
+    const a = this.items;
+    let lo = 0;
+    let hi = a.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (a[mid]!.end <= pos) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  private shift(from: number, by: number): void {
+    const a = this.items;
+    for (let k = from; k < a.length; k++) {
+      a[k]!.start += by;
+      a[k]!.end += by;
     }
   }
-  for (const p of pieces) out.push({ ...p, start: p.start + pos, end: p.end + pos });
-  return normalize(out);
+
+  /** Replaces items [i, j) with `repl`, then merges same-origin neighbours from i - 1 to just after `repl`. */
+  private replace(i: number, j: number, repl: Span[]): void {
+    const a = this.items;
+    if (repl.length < 1000) a.splice(i, j - i, ...repl);
+    else this.items = [...a.slice(0, i), ...repl, ...a.slice(j)];
+    const b = this.items;
+    let k = Math.max(1, i);
+    let stop = Math.min(b.length - 1, i + repl.length);
+    while (k <= stop) {
+      const prev = b[k - 1]!;
+      const cur = b[k]!;
+      if (prev.end === cur.start && sameOrigin(prev, cur)) {
+        prev.end = cur.end;
+        b.splice(k, 1);
+        stop--;
+      } else k++;
+    }
+  }
+
+  delete(pos: number, len: number): void {
+    if (len === 0) return;
+    const a = this.items;
+    const end = pos + len;
+    const i = this.after(pos);
+    const repl: Span[] = [];
+    let j = i;
+    for (; j < a.length && a[j]!.start < end; j++) {
+      const sp = a[j]!;
+      if (sp.start < pos) repl.push({ ...sp, end: pos });
+      if (sp.end > end) repl.push({ ...sp, start: pos, end: sp.end - len });
+    }
+    this.shift(j, -len);
+    this.replace(i, j, repl);
+  }
+
+  /** Inserts `len` characters at `pos` whose origins are `pieces`, which cover [0, len) exactly. */
+  insert(pos: number, len: number, pieces: readonly Span[]): void {
+    if (len === 0) return;
+    const a = this.items;
+    const i = this.after(pos);
+    const placed = pieces.map((p) => ({ ...p, start: p.start + pos, end: p.end + pos }));
+    let repl: Span[] = placed;
+    let j = i;
+    if (j < a.length && a[j]!.start < pos) {
+      const sp = a[j]!;
+      repl = [{ ...sp, end: pos }, ...placed, { ...sp, start: pos + len, end: sp.end + len }];
+      j++;
+    }
+    this.shift(j, len);
+    this.replace(i, j, repl);
+  }
+
+  /** The spans of [from, to), shifted to start at 0. */
+  slice(from: number, to: number): Span[] {
+    const a = this.items;
+    const out: Span[] = [];
+    for (let k = this.after(from); k < a.length && a[k]!.start < to; k++) {
+      const sp = a[k]!;
+      out.push({ ...sp, start: Math.max(sp.start, from) - from, end: Math.min(sp.end, to) - from });
+    }
+    return out;
+  }
 }
+
+/**
+ * The text as it changes, in a gap buffer: an edit moves the gap to where it happens, so nearby edits cost little.
+ * (Rebuilding a long string on every edit costs a copy of the whole text each time.)
+ */
+class GapText {
+  private buf = new Uint16Array(4096);
+  private gapStart = 0;
+  private gapEnd = 4096;
+
+  get length(): number {
+    return this.buf.length - (this.gapEnd - this.gapStart);
+  }
+
+  private moveGap(pos: number): void {
+    if (pos < this.gapStart) {
+      const n = this.gapStart - pos;
+      this.buf.copyWithin(this.gapEnd - n, pos, this.gapStart);
+      this.gapStart = pos;
+      this.gapEnd -= n;
+    } else if (pos > this.gapStart) {
+      const n = pos - this.gapStart;
+      this.buf.copyWithin(this.gapStart, this.gapEnd, this.gapEnd + n);
+      this.gapStart += n;
+      this.gapEnd += n;
+    }
+  }
+
+  splice(pos: number, del: number, ins: string): void {
+    this.moveGap(pos);
+    this.gapEnd += del;
+    if (ins.length > this.gapEnd - this.gapStart) {
+      const size = Math.max(this.buf.length * 2, this.length + ins.length + 4096);
+      const grown = new Uint16Array(size);
+      const tail = this.buf.length - this.gapEnd;
+      grown.set(this.buf.subarray(0, this.gapStart));
+      grown.set(this.buf.subarray(this.gapEnd), size - tail);
+      this.buf = grown;
+      this.gapEnd = size - tail;
+    }
+    for (let k = 0; k < ins.length; k++) this.buf[this.gapStart + k] = ins.charCodeAt(k);
+    this.gapStart += ins.length;
+  }
+
+  slice(from: number, to = this.length): string {
+    if (to <= from) return "";
+    const gap = this.gapEnd - this.gapStart;
+    const parts: string[] = [];
+    const take = (a: number, b: number) => {
+      for (let k = a; k < b; k += 8192) parts.push(String.fromCharCode(...this.buf.subarray(k, Math.min(b, k + 8192))));
+    };
+    if (to <= this.gapStart) take(from, to);
+    else if (from >= this.gapStart) take(from + gap, to + gap);
+    else {
+      take(from, this.gapStart);
+      take(this.gapEnd, to + gap);
+    }
+    return parts.join("");
+  }
+
+  toString(): string {
+    return this.slice(0, this.length);
+  }
+
+  /**
+   * The text without [from, to), for searching it: decoded natively, which is much faster than `slice` on a long text.
+   * A lone half of a surrogate pair (possible mid-history) decodes as U+FFFD. The length stays the same, so places in
+   * it still match places in the text.
+   */
+  without(from: number, to: number): string {
+    const gap = this.gapEnd - this.gapStart;
+    const part = (a: number, b: number) => {
+      if (b <= a) return "";
+      // Wholly before the gap, wholly after it, or across it in two parts.
+      if (b <= this.gapStart) return DECODER.decode(this.buf.subarray(a, b));
+      if (a >= this.gapStart) return DECODER.decode(this.buf.subarray(a + gap, b + gap));
+      return DECODER.decode(this.buf.subarray(a, this.gapStart)) + DECODER.decode(this.buf.subarray(this.gapEnd, b + gap));
+    };
+    return part(0, from) + part(to, this.length);
+  }
+}
+
+const DECODER = new TextDecoder("utf-16le");
 
 /**
  * Follows text that moves. Remembers recent deletions with their origins; when text is pasted from inside the draft,
@@ -117,21 +279,23 @@ function insertPieces(spans: readonly Span[], pos: number, len: number, pieces: 
 class Moves {
   private cuts: { text: string; spans: Span[] }[] = [];
 
-  cut(text: string, spans: readonly Span[], pos: number, len: number): void {
-    if (len < MOVE_MIN_CHARS) return;
-    this.cuts.push({ text: text.slice(pos, pos + len), spans: sliceSpans(spans, pos, pos + len) });
+  /** `text` is the deleted text, `spans` its origins (shifted to start at 0). */
+  cut(text: string, spans: Span[]): void {
+    if (text.length < MOVE_MIN_CHARS) return;
+    this.cuts.push({ text, spans });
     if (this.cuts.length > RECENT_CUTS) this.cuts.shift();
   }
 
-  origins(ins: string, text: string, spans: readonly Span[]): Span[] | null {
+  /** `text` gives the whole text as it stands, read only if the pasted text isn't in a recent cut. */
+  origins(ins: string, text: () => string, spans: SpanList): Span[] | null {
     if (ins.length < MOVE_MIN_CHARS) return null;
     for (let i = this.cuts.length - 1; i >= 0; i--) {
       const c = this.cuts[i]!;
       const at = c.text.indexOf(ins);
       if (at >= 0) return covers(sliceSpans(c.spans, at, at + ins.length), ins.length);
     }
-    const at = text.indexOf(ins);
-    return at >= 0 ? covers(sliceSpans(spans, at, at + ins.length), ins.length) : null;
+    const at = text().indexOf(ins);
+    return at >= 0 ? covers(spans.slice(at, at + ins.length), ins.length) : null;
   }
 }
 
@@ -141,22 +305,34 @@ function covers(pieces: Span[], len: number): Span[] | null {
 }
 
 /**
- * One edit, applied to the spans. `text` is the text before the edit. A paste from inside the draft keeps the origin
- * of the text it moved or copied; anything else gets the edit's own origin.
+ * One edit, applied to the spans in place. `deleted` is the text the edit deletes, and `afterDelete` gives the whole
+ * text once it's deleted (both read only when needed). A paste from inside the draft keeps the origin of the text it
+ * moved or copied; anything else gets the edit's own origin.
  */
-function stepSpans(spans: readonly Span[], text: string, e: EditEvent, session: number, ann: string | undefined, moves: Moves): Span[] {
-  if (e.del >= MOVE_MIN_CHARS) moves.cut(text, spans, e.pos, e.del);
-  const out = deleteFromSpans(spans, e.pos, e.del);
+function stepSpans(
+  spans: SpanList,
+  e: EditEvent,
+  session: number,
+  ann: string | undefined,
+  moves: Moves,
+  deleted: () => string,
+  afterDelete: () => string,
+): void {
+  if (e.del >= MOVE_MIN_CHARS) moves.cut(deleted(), spans.slice(e.pos, e.pos + e.del));
+  spans.delete(e.pos, e.del);
   if (e.src === "paste-internal" && e.ins.length) {
-    const pieces = moves.origins(e.ins, text.slice(0, e.pos) + text.slice(e.pos + e.del), out);
-    if (pieces) return insertPieces(out, e.pos, e.ins.length, pieces.map((p) => ({ ...p, moved: e.seq, ...(ann ? { ann } : {}) })));
+    const pieces = moves.origins(e.ins, afterDelete, spans);
+    if (pieces) {
+      spans.insert(e.pos, e.ins.length, pieces.map((p) => ({ ...p, moved: e.seq, ...(ann ? { ann } : {}) })));
+      return;
+    }
   }
-  if (!e.ins.length) return out;
+  if (!e.ins.length) return;
   const src: SpanSource = e.src === "delete" || e.src === "format" ? "typed" : e.src;
   const origin: Origin = { src, session };
   if (TRACED.has(e.src)) origin.seq = e.seq;
   if (ann) origin.ann = ann;
-  return insertIntoSpans(out, e.pos, e.ins.length, origin);
+  spans.insert(e.pos, e.ins.length, [{ start: 0, end: e.ins.length, ...origin }]);
 }
 
 export function applyEventToSpans(spans: readonly Span[], e: EditEvent, session: number, ann?: string): Span[] {
@@ -249,25 +425,32 @@ export function buildAuthorship(views: readonly SessionView[], annotations: read
     const moves = new Moves();
     const log = new CutLog();
     const time = new TimeLog();
-    let spans: Span[] = [];
-    let text = "";
+    const spans = new SpanList();
+    const text = new GapText();
     for (const v of views) {
       v.events.forEach((e, i) => {
         if (e.pos > text.length || e.pos + e.del > text.length) throw new RangeError(`Event ${e.seq} is outside the text`);
-        log.before(spans, e, v.index);
-        time.apply(e.pos, e.del, e.ins.length, editMs(v.events, i), { deletedText: text.slice(e.pos, e.pos + e.del), ins: e.ins, src: e.src });
-        spans = stepSpans(spans, text, e, v.index, annotationFor(e.seq)?.id, moves);
-        text = text.slice(0, e.pos) + e.ins + text.slice(e.pos + e.del);
+        log.before(spans.items, e, v.index);
+        // The deleted text is needed only when it's long enough to be recognised again (a cut that comes back).
+        const deleted = e.del >= MOVE_MIN_CHARS ? text.slice(e.pos, e.pos + e.del) : "";
+        time.apply(e.pos, e.del, e.ins.length, editMs(v.events, i), {
+          ...(e.del >= MOVE_MIN_CHARS ? { deletedText: deleted } : {}),
+          ins: e.ins,
+          src: e.src,
+        });
+        const afterDelete = () => text.without(e.pos, e.pos + e.del);
+        stepSpans(spans, e, v.index, annotationFor(e.seq)?.id, moves, () => deleted, afterDelete);
+        text.splice(e.pos, e.del, e.ins);
       });
     }
-    return { spans, text, cuts: log.cuts, timeSpent: time.result() };
+    return { spans: spans.items, text: text.toString(), cuts: log.cuts, timeSpent: time.result() };
   }
 
   const annotationFor = annotationLookup(annotations);
   const moves = new Moves();
   const log = new CutLog();
   const time = new TimeLog();
-  let spans: Span[] = [];
+  const spans = new SpanList();
   let cells: Cells = [];
   let lastPrivate: number | null = null;
 
@@ -290,8 +473,8 @@ export function buildAuthorship(views: readonly SessionView[], annotations: read
       ) {
         s++;
       }
-      spans = deleteFromSpans(spans, p, cells.length - p - s);
-      spans = insertIntoSpans(spans, p, next.length - p - s, { src: "private", session: lastPrivate ?? v.index - 1 });
+      spans.delete(p, cells.length - p - s);
+      spans.insert(p, next.length - p - s, [{ start: 0, end: next.length - p - s, src: "private", session: lastPrivate ?? v.index - 1 }]);
       // Time spent in private sessions isn't known.
       time.apply(p, cells.length - p - s, next.length - p - s, 0);
       cells = next;
@@ -299,17 +482,25 @@ export function buildAuthorship(views: readonly SessionView[], annotations: read
     v.events.forEach((e, i) => {
       // Unknown (private) characters can't match moved text, so they stand in as a character that never occurs.
       const text = e.del >= MOVE_MIN_CHARS || e.src === "paste-internal" ? cells.map((c) => c ?? "\u0000").join("") : "";
-      log.before(spans, e, v.index);
+      log.before(spans.items, e, v.index);
       time.apply(e.pos, e.del, e.ins.length, editMs(v.events, i), {
         ...(e.del >= MOVE_MIN_CHARS ? { deletedText: text.slice(e.pos, e.pos + e.del) } : {}),
         ins: e.ins,
         src: e.src,
       });
-      spans = stepSpans(spans, text, e, v.index, annotationFor(e.seq)?.id, moves);
+      stepSpans(
+        spans,
+        e,
+        v.index,
+        annotationFor(e.seq)?.id,
+        moves,
+        () => text.slice(e.pos, e.pos + e.del),
+        () => text.slice(0, e.pos) + text.slice(e.pos + e.del),
+      );
       cells = applyEventToCells(cells, e);
     });
   }
-  return { spans, text: knownText(cells) ?? cells.map((c) => c ?? "•").join(""), cuts: log.cuts, timeSpent: time.result() };
+  return { spans: spans.items, text: knownText(cells) ?? cells.map((c) => c ?? "•").join(""), cuts: log.cuts, timeSpent: time.result() };
 }
 
 export interface Composition {

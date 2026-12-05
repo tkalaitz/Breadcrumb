@@ -12,7 +12,7 @@ This page lists those ideas. Each one fits Breadcrumb's design principles (secti
 
 **Replay.** A teacher can play back the writing of a Doc, one edit at a time, like a video. A slider moves through the history, and the text grows and changes as it moves. Orange dots on the slider mark the moments where 40 or more words appeared at once, and clicking a dot jumps to that moment. This was the first idea we built.
 
-**A "Checked for" list (4 December 2026).** The Questions card used to disappear when Breadcrumb found nothing to ask about, so a reader couldn't tell whether it had checked. The card now always shows, with the list of what Breadcrumb looks for, such as "A paste of 40 words or more". When nothing is found, it says "None found." Workings does the same with lines like "No anomalies."
+**A "Checked for" list (4 December 2026).** The Questions card used to disappear when Breadcrumb found nothing to ask about, so a reader couldn't tell whether it had checked. The card now always shows, with the list of what Breadcrumb looks for, such as "40 or more words that appeared all at once, such as a paste". When nothing is found, it says "None found." Workings does the same with lines like "No anomalies."
 
 ## Ideas for later
 

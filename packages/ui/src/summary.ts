@@ -4,7 +4,7 @@
  * also shows. Like the questions, it states facts and open questions, never a verdict.
  */
 import type { Analysis, PasteEntry, Span } from "@breadcrumb/analytics";
-import { countWords, excerpt, isGone, paragraphNumber, timeOn } from "@breadcrumb/analytics";
+import { countWords, excerpt, isGone, paragraphNumber, placeOf, timeOn } from "@breadcrumb/analytics";
 import { formatDuration, formatNumber, plural } from "./format";
 import { GROUP_ORDER, groupOf, SOURCE_INFO, type SourceGroup, type SourceKey } from "./sources";
 
@@ -124,12 +124,14 @@ export function describeProcess(analysis: Analysis, fmt: Formatters = defaultFor
   sentences.push(`${r < 10 ? "There was little revising" : r < 35 ? "There was some revising" : "There was a lot of revising"}: ${plural(r, "character")} deleted for every 100 added.`);
 
   // What is left to review.
-  const paragraphs = [...new Set(prompts.filter((p) => p.anchor.type === "text").map((p) => paragraphNumber(text, (p.anchor as { from: number }).from)))].sort((a, b) => a - b);
+  // Each place by its own name ("paragraph 3", "paragraphs 3–7", "almost all of the text"), top to bottom.
+  const places = prompts
+    .flatMap((p) => (p.anchor.type === "text" ? [p.anchor] : []))
+    .sort((a, b) => a.from - b.from)
+    .map((a) => placeOf(text, a.from, a.to))
+    .map((label) => label.charAt(0).toLowerCase() + label.slice(1));
   const general = prompts.length - prompts.filter((p) => p.anchor.type === "text").length;
-  const about = [
-    ...(paragraphs.length ? [paragraphs.length === 1 ? `paragraph ${paragraphs[0]}` : `paragraphs ${listFormat.format(paragraphs.map(String))}`] : []),
-    ...(general ? ["the Doc as a whole"] : []),
-  ];
+  const about = [...new Set(places), ...(general ? ["the Doc as a whole"] : [])];
   if (!prompts.length) sentences.push("Breadcrumb found no questions for the writer. Questions below lists what it checked for.");
   else sentences.push(`Breadcrumb found ${prompts.length === 1 ? "one question" : `${prompts.length} questions`} for the writer, about ${listFormat.format(about)}. See Questions below.`);
 
