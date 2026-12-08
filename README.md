@@ -23,7 +23,7 @@ Make sure that you have the following:
 ## Download Breadcrumb
 
 1. Go to [the latest release](https://github.com/tkalaitz/Breadcrumb/releases/latest).
-2. Under **Assets**, click the zip file named **Breadcrumb** with a version number, such as **Breadcrumb-0.1.5.zip**. Your browser saves the file, usually in your Downloads folder.
+2. Under **Assets**, click the zip file named **Breadcrumb** with a version number, such as **Breadcrumb-0.2.0.zip**. Your browser saves the file, usually in your Downloads folder.
 
 Don't download **Source code (zip)**. That file has the code of Breadcrumb, not the extension.
 
@@ -55,7 +55,7 @@ If the panel says that you need edit access, ask the Doc's owner to share the Do
 Everyone who can edit the Doc sees the same panel, from the same edit history. Two things depend on the computer:
 
 - **Pastes.** Breadcrumb labels text **Pasted from elsewhere** only when it saw the paste on this computer while the Doc was open. Other computers show the same text as **Added all at once**.
-- **Comments.** Anyone can add a comment to a paste, a chunk of text, or a session to explain it. For example: "These are my own notes from another file." To share comments, click **Connect Google account** under the title of the Doc, and choose the account that you use in the Doc. Breadcrumb then adds your comments to the Doc's comments in Google Docs. The writer and the reviewers see the same comments in Breadcrumb, in the Doc's comments, and in the exported report. Replies written in Google Docs appear in the report. Until you connect, comments stay in the browser where you wrote them.
+- **Comments.** Anyone can add a comment to a paste, a chunk of text, or a session to explain it. For example: "These are my own notes from another file." To share comments, click **Connect Google account** under the title of the Doc, and choose the account that you use in the Doc. Breadcrumb then adds your comments to the Doc's comments in Google Docs. The writer and the reviewers see the same comments in Breadcrumb, in the Doc's comments, and in the exported report. Replies written in Google Docs appear in the report. Until you connect, comments stay in the browser where you wrote them. (Sharing comments isn't in the download on GitHub yet. In that version, **Connect Google account** doesn't appear, and comments stay in the browser.)
 
 ### Invite a reviewer
 
@@ -108,7 +108,7 @@ Click a question, a passage under a question, a bar in **Section by section**, o
 Breadcrumb sends no data to any server except Google's, and it has no server of its own.
 
 - **What it reads:** the edit history of the Doc that is open, from Google Docs, with your own Google account. It can see only Docs that you can already edit.
-- **What it adds to Google Docs, if you connect your Google account:** your comments, as comments on the Doc. Everyone who can see the Doc's comments can read them. Breadcrumb reads only the comments that it added, and changes only the ones that you wrote. Google asks for access to your Google Drive files because it has no narrower permission for comments. Breadcrumb uses that access only for the Doc's comments. To take the access back, click **Disconnect**.
+- **What it adds to Google Docs, if you connect your Google account (not yet possible in the download on GitHub):** your comments, as comments on the Doc. Everyone who can see the Doc's comments can read them. Breadcrumb reads only the comments that it added, and changes only the ones that you wrote. Google asks for access to your Google Drive files because it has no narrower permission for comments. Breadcrumb uses that access only for the Doc's comments. To take the access back, click **Disconnect**.
 - **What it keeps:** a copy of each Doc's converted history and of its Breadcrumb comments, and any comments that you wrote before you connected, stored in this browser on this computer. The copies stay for 14 days after you last open the Doc. To delete them sooner, click **Forget it now** at the bottom of the panel. Comments that are only in this browser stay until you delete them.
 - **What it notes while a Doc is open:** pastes, drops, and input-method events, kept as fingerprints of the text, never the text itself. These notes let Breadcrumb on that computer label a paste as **Pasted from elsewhere**.
 - **What Chrome asks you to allow:** the side panel, storage in the browser, access to pages on `docs.google.com/document`, and signing in with Google (for comments).

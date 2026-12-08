@@ -38,6 +38,7 @@ import {
   sweepImports,
 } from "./store";
 import { usePointer } from "./pointer";
+import { GOOGLE_CLIENT_ID } from "../comments/google";
 import { Tour } from "./Tour";
 import { TOUR } from "./tourSteps";
 import { InviteReviewer } from "./InviteReviewer";
@@ -380,7 +381,9 @@ function about(livePastes: number): TipContent {
           `Breadcrumb also saw ${plural(livePastes, "paste")} on this computer while the Doc was open, and labels that text “Pasted from elsewhere”. Only this computer knows about these pastes, so Breadcrumb on other computers shows that text as “Added all at once”.`,
         ]
       : []),
-    "Comments are shared in the Doc's comments in Google Docs once you connect your Google account. Until then, they stay in this browser.",
+    GOOGLE_CLIENT_ID
+      ? "Comments are shared in the Doc's comments in Google Docs once you connect your Google account. Until then, they stay in this browser."
+      : "Comments stay in this browser.",
   ];
 }
 
@@ -388,7 +391,11 @@ const PRIVACY: TipContent = [
   "Breadcrumb uses your Google account to read the edit history of a Doc from Google.",
   "Breadcrumb records pastes while a Doc is open in this browser.",
   `This browser keeps a copy of each Doc's edit history for ${KEEP_DAYS} days after you last open the Doc.`,
-  "If you connect your Google account, Breadcrumb adds your comments to the Doc's comments in Google Docs and reads the Breadcrumb comments that are already there. It reads and changes nothing else in your Google account.",
+  ...(GOOGLE_CLIENT_ID
+    ? [
+        "If you connect your Google account, Breadcrumb adds your comments to the Doc's comments in Google Docs and reads the Breadcrumb comments that are already there. It reads and changes nothing else in your Google account.",
+      ]
+    : []),
   "Breadcrumb sends no data to any server other than Google's.",
 ];
 
