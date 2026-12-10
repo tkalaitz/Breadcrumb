@@ -18,6 +18,9 @@ const targetOf = (step: TourStep) => document.querySelector<HTMLElement>(`[data-
 export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => void }) {
   const shown = useMemo(() => steps.filter((s) => targetOf(s)), [steps]);
   const [index, setIndex] = useState(0);
+  // Screen readers read the first step when the tour opens. After that, focus stays on Next, so each new step is
+  // spoken from a live region instead (WCAG 4.1.3).
+  const [moved, setMoved] = useState(false);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [cardHeight, setCardHeight] = useState(180);
   const card = useRef<HTMLDivElement>(null);
@@ -73,7 +76,11 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
   }, [step, onClose]);
   if (!step) return null;
 
-  const go = (to: number) => (to >= shown.length ? onClose() : setIndex(Math.max(0, to)));
+  const go = (to: number) => {
+    if (to >= shown.length) return onClose();
+    setIndex(Math.max(0, to));
+    setMoved(true);
+  };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") onClose();
     else if (e.key === "ArrowRight") go(index + 1);
@@ -136,6 +143,9 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: () => voi
             {step.body}
           </p>
         </div>
+        <span className="sr-only" aria-live="polite">
+          {moved ? `Step ${index + 1} of ${shown.length}. ${step.title}. ${step.body}` : ""}
+        </span>
         <div className="tour-foot">
           <span className="tour-dots" aria-hidden="true">
             {shown.map((s, k) => (

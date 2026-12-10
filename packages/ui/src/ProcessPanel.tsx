@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { excerpt, isGone, passageOf, placeOf, Replay, type Analysis, type PasteEntry, type PromptPassage, type SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
@@ -40,17 +40,34 @@ function Fold({
   onToggle?: (open: boolean) => void;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  // A heading that holds a button, not a heading inside <summary>: some screen readers flatten a <summary>, and
+  // their heading keys then skip these sections (WCAG 1.3.1).
   return (
-    <details className="card fold" onToggle={onToggle && ((e) => onToggle(e.currentTarget.open))}>
-      <summary className="fold-summary">
-        <h3 className="card-title">{title}</h3>
-        {meta && <span className="fold-meta">{meta}</span>}
-        <svg className="fold-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </summary>
-      <div className="fold-body">{children}</div>
-    </details>
+    <div className={open ? "card fold is-open" : "card fold"}>
+      <h3 className="fold-heading">
+        <button
+          type="button"
+          className="fold-summary"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => {
+            setOpen(!open);
+            onToggle?.(!open);
+          }}
+        >
+          <span className="card-title">{title}</span>
+          {meta && <span className="fold-meta">{meta}</span>}
+          <svg className="fold-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </h3>
+      <div id={bodyId} className="fold-body" hidden={!open}>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -347,7 +364,12 @@ function Ledger({
             <AnnotationChip annotation={e.annotation} onEdit={onAnnotate && (() => onAnnotate(e.seq))} />
           ) : (
             onAnnotate && (
-              <button type="button" className="link-button" onClick={() => onAnnotate(e.seq)}>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => onAnnotate(e.seq)}
+                aria-label={`Add comment: ${LEDGER_LABEL[e.src].title}, ${formatDateTime(e.t)}`}
+              >
                 Add comment
               </button>
             )
@@ -697,7 +719,12 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
                   </Locatable>
                   {p.passages && <PromptPassages id={p.id} passages={p.passages} text={text} locate={pointer} />}
                   {pasteSeq !== null && onAnnotate && (
-                    <button type="button" className="button button-small" onClick={() => onAnnotate(pasteTarget(pasteSeq))}>
+                    <button
+                      type="button"
+                      className="button button-small"
+                      onClick={() => onAnnotate(pasteTarget(pasteSeq))}
+                      aria-label={`Add comment: ${pasteTarget(pasteSeq).title}`}
+                    >
                       Add comment
                     </button>
                   )}

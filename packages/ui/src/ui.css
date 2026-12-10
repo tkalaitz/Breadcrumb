@@ -285,17 +285,23 @@ h3 {
 .fold {
   padding: 0;
 }
+.fold-heading {
+  margin: 0;
+  font: inherit;
+}
 .fold-summary {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  width: 100%;
   padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  list-style: none;
   border-radius: var(--radius);
-}
-.fold-summary::-webkit-details-marker {
-  display: none;
 }
 .fold-summary:hover .card-title {
   text-decoration: underline;
@@ -320,7 +326,7 @@ h3 {
   color: var(--text-2);
   transition: transform 160ms ease-out;
 }
-.fold[open] > .fold-summary .fold-chevron {
+.fold.is-open .fold-chevron {
   transform: rotate(180deg);
 }
 .fold-body {
@@ -616,6 +622,8 @@ h3 {
 }
 .locate.doc-map-row {
   align-items: center;
+  /* The rows sit one under another: each needs 24px to click (WCAG 2.5.8). */
+  min-height: 24px;
   margin: 0 -6px;
   padding: 3px 6px;
 }
@@ -736,6 +744,19 @@ h3 {
 .seg-block { background: var(--seg-block); box-shadow: inset 0 0 0 1px var(--seg-paste-edge); }
 .seg-annotated { background: var(--seg-annotated); box-shadow: inset 0 0 0 1px var(--seg-annotated-edge); }
 .seg-other { background: var(--seg-other); box-shadow: inset 0 0 0 1px var(--seg-other-edge); }
+/* High-contrast modes drop background colours, and with them the bars and swatches. Keep their colours, with an edge
+   in the system's text colour so each piece stands apart (WCAG 1.4.11). */
+@media (forced-colors: active) {
+  .seg-typed,
+  .seg-paste-external,
+  .seg-block,
+  .seg-annotated,
+  .seg-other {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
 
 .data-table {
   width: 100%;

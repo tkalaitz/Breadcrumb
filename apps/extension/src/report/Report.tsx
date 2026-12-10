@@ -183,8 +183,8 @@ export function Report({ data }: { data: ReportData }) {
           <table className="report-table">
             <thead>
               <tr>
-                <th>Account</th>
-                <th className="num">Share of added text</th>
+                <th scope="col">Account</th>
+                <th scope="col" className="num">Share of added text</th>
               </tr>
             </thead>
             <tbody>
@@ -210,8 +210,8 @@ export function Report({ data }: { data: ReportData }) {
         <table className="report-table">
           <thead>
             <tr>
-              <th>Source</th>
-              <th className="num">Share of the text</th>
+              <th scope="col">Source</th>
+              <th scope="col" className="num">Share of the text</th>
             </tr>
           </thead>
           <tbody>
@@ -232,10 +232,10 @@ export function Report({ data }: { data: ReportData }) {
         <table className="report-table report-passages">
           <thead>
             <tr>
-              <th>{sections ? "Section" : "¶"}</th>
-              <th>Main source</th>
-              <th>Details</th>
-              <th className="num">Writing time</th>
+              <th scope="col">{sections ? "Section" : "¶"}</th>
+              <th scope="col">Main source</th>
+              <th scope="col">Details</th>
+              <th scope="col" className="num">Writing time</th>
             </tr>
           </thead>
           <tbody>
@@ -280,10 +280,10 @@ export function Report({ data }: { data: ReportData }) {
           <table className="report-table">
             <thead>
               <tr>
-                <th>When</th>
-                <th>What</th>
-                <th className="num">Words</th>
-                <th className="num">Still in Doc</th>
+                <th scope="col">When</th>
+                <th scope="col">What</th>
+                <th scope="col" className="num">Words</th>
+                <th scope="col" className="num">Still in Doc</th>
               </tr>
             </thead>
             {OUTCOME_ORDER.map((outcome) => {
@@ -344,11 +344,11 @@ export function Report({ data }: { data: ReportData }) {
         <table className="report-table">
           <thead>
             <tr>
-              <th>Session</th>
-              <th>When</th>
-              <th className="num">Writing time</th>
-              <th className="num">Added</th>
-              <th className="num">Deleted</th>
+              <th scope="col">Session</th>
+              <th scope="col">When</th>
+              <th scope="col" className="num">Writing time</th>
+              <th scope="col" className="num">Added</th>
+              <th scope="col" className="num">Deleted</th>
             </tr>
           </thead>
           <tbody>
