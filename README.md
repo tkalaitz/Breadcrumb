@@ -133,3 +133,7 @@ To remove Breadcrumb, go to `chrome://extensions`, and then click **Remove** on 
 ## For developers
 
 For the code, how to build and test it, and how to publish a release, see [DEVELOPING.md](DEVELOPING.md).
+
+## License
+
+Copyright (c) 2026 TJ Kalaitzidis. All rights reserved. You may read this code on GitHub, but you may not use, copy, change or share it without written permission. See [LICENSE](LICENSE).
