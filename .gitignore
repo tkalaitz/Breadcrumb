@@ -5,3 +5,4 @@ node_modules/
 .taste-skill/
 release/
 *.local
+*.pdf
