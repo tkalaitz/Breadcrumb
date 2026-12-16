@@ -1,6 +1,7 @@
 {
   "name": "breadcrumb",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "workspaces": [
     "packages/*",
