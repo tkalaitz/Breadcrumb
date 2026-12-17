@@ -8,7 +8,26 @@ export type PanelRequest =
   | HighlightRequest
   | { type: "bc:line"; at: LineHeight }
   | { type: "bc:clear" }
+  | SourcesRequest
+  | { type: "bc:sources-off" }
   | { type: "bc:share" };
+
+/**
+ * Colour the whole Doc by where its text came from, until "bc:sources-off": the tab's text, and the pieces of it that
+ * weren't typed (offsets in `text`). Sent again whenever the text or its sources change.
+ */
+export interface SourcesRequest {
+  type: "bc:sources";
+  docsTab: string | null;
+  text: string;
+  parts: readonly { from: number; to: number; source: "paste-external" | "block" | "annotated" | "other" }[];
+}
+
+/** Whether the Doc can be coloured: "reload" and "other-tab" as for a highlight. */
+export interface SourcesResult {
+  shown: boolean;
+  reason?: "other-tab" | "reload";
+}
 
 /**
  * Opening Docs' own Share box, for the writer to invite a reviewer. `summary` is who can open the Doc now, as Docs
@@ -87,7 +106,9 @@ export type PanelResponse<R extends PanelRequest> = R extends { type: "bc:info" 
       ? HighlightResult
       : R extends { type: "bc:share" }
         ? ShareResult
-        : R extends { type: "bc:line" } | { type: "bc:clear" }
+        : R extends { type: "bc:sources" }
+          ? SourcesResult
+        : R extends { type: "bc:line" } | { type: "bc:clear" } | { type: "bc:sources-off" }
           ? null
           : { changelog: ChangelogEntry[] };
 
@@ -95,6 +116,13 @@ export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** Where live signals for a Doc are kept (chrome.storage.local). Hashes only, never text. */
 export const signalsKey = (docId: string) => `bc:signals:${docId}`;
+
+/**
+ * When a Doc was open in this browser with Breadcrumb running, as [from, to] times (ms). Times only, never text. The
+ * panel uses them to say how many writing sessions Breadcrumb saw, since only those can have pastes labelled.
+ */
+export const openTimesKey = (docId: string) => `bc:open:${docId}`;
+export type OpenTimes = [number, number][];
 export type StoredSignals = DocsSignal[];
 
 /** Matches a Google Docs document URL. Group 1: path prefix (keeps the signed-in account, e.g. /u/1). Group 2: doc ID. */

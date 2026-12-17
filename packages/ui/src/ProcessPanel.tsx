@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { excerpt, isGone, passageOf, placeOf, Replay, type Analysis, type PasteEntry, type PromptPassage, type SessionView } from "@breadcrumb/analytics";
 import type { Annotation } from "@breadcrumb/protocol";
 import { formatDateTime, formatDuration, formatNumber, formatTime, formatDay, percent, plural } from "./format";
@@ -40,17 +40,34 @@ function Fold({
   onToggle?: (open: boolean) => void;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  // A heading that holds a button, not a heading inside <summary>: some screen readers flatten a <summary>, and
+  // their heading keys then skip these sections (WCAG 1.3.1).
   return (
-    <details className="card fold" onToggle={onToggle && ((e) => onToggle(e.currentTarget.open))}>
-      <summary className="fold-summary">
-        <h3 className="card-title">{title}</h3>
-        {meta && <span className="fold-meta">{meta}</span>}
-        <svg className="fold-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </summary>
-      <div className="fold-body">{children}</div>
-    </details>
+    <div className={open ? "card fold is-open" : "card fold"}>
+      <h3 className="fold-heading">
+        <button
+          type="button"
+          className="fold-summary"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => {
+            setOpen(!open);
+            onToggle?.(!open);
+          }}
+        >
+          <span className="card-title">{title}</span>
+          {meta && <span className="fold-meta">{meta}</span>}
+          <svg className="fold-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </h3>
+      <div id={bodyId} className="fold-body" hidden={!open}>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -82,6 +99,10 @@ interface Props {
   children?: ReactNode;
   /** Lets questions and pastes point at their passage in the Doc. Omit where there's no Doc beside the panel. */
   locate?: LocateProps;
+  /** The switch that colours the whole Doc by where its text came from. Omit where there's no Doc beside the panel. */
+  colourDoc?: ColourDocProps;
+  /** How much of the writing Breadcrumb saw on this computer, in words (see describeCoverage). Shown under the summary. */
+  coverage?: string | null;
   /** Who wrote a comment, for comments shared in the Doc. Undefined for a comment saved only in this browser. */
   commentAuthor?: (id: string) => string | undefined;
 }
@@ -104,6 +125,22 @@ export interface LocateTarget {
   parts?: readonly { from: number; to: number; source: "typed" | "paste-external" | "block" | "annotated" | "other" }[];
   /** Snippets of the whole text with their offsets, so the page can scroll straight to the passage (see landmarks.ts). */
   landmarks?: readonly Landmark[];
+}
+
+/** A piece of the text that wasn't typed, for colouring the whole Doc. Offsets are in the tab's text. */
+export interface DocColourPart {
+  from: number;
+  to: number;
+  source: "paste-external" | "block" | "annotated" | "other";
+}
+
+export interface ColourDocProps {
+  on: boolean;
+  /** Why the Doc can't be coloured now, if it can't. */
+  note: string | null;
+  onToggle: (on: boolean) => void;
+  /** Called while the switch is on, with the text and its untyped pieces, and again whenever they change. */
+  onSources: (text: string, parts: readonly DocColourPart[]) => void;
 }
 
 export interface LocateProps {
@@ -347,7 +384,12 @@ function Ledger({
             <AnnotationChip annotation={e.annotation} onEdit={onAnnotate && (() => onAnnotate(e.seq))} />
           ) : (
             onAnnotate && (
-              <button type="button" className="link-button" onClick={() => onAnnotate(e.seq)}>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => onAnnotate(e.seq)}
+                aria-label={`Add comment: ${LEDGER_LABEL[e.src].title}, ${formatDateTime(e.t)}`}
+              >
                 Add comment
               </button>
             )
@@ -574,7 +616,7 @@ export function ProcessPanel(props: Props) {
 
 const noAuthor = () => undefined;
 
-function Panel({ analysis, outline, annotations, onAnnotate, about, children, locate }: Props) {
+function Panel({ analysis, outline, annotations, onAnnotate, about, children, locate, colourDoc, coverage }: Props) {
   const [allSessions, setAllSessions] = useState(false);
   // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
   // Building it replays every edit, which takes a while on a long Doc, so it waits until its section is opened.
@@ -589,6 +631,21 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
     const id = requestIdleCallback(() => landmarksOf(text0), { timeout: 5000 });
     return () => cancelIdleCallback(id);
   }, [text0, Boolean(locate)]);
+  // While the switch is on, the Doc gets the text and its untyped pieces, and gets them again when they change.
+  const colourOn = Boolean(colourDoc?.on && analysis);
+  const docParts = useMemo(
+    () =>
+      colourOn && analysis
+        ? (sourceParts(analysis, 0, analysis.text.length).filter((p) => p.source !== "typed") as DocColourPart[])
+        : null,
+    [colourOn, analysis?.text, analysis?.spans],
+  );
+  const onSources = colourDoc?.onSources;
+  useEffect(() => {
+    if (docParts && analysis && onSources) onSources(analysis.text, docParts);
+    // onSources is a new function on every render of the extension's panel: following it would resend each time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docParts]);
   const heading = (
     <TipHeading as="h2" id="process-title" className="panel-title" tip={about}>
       Summary
@@ -671,6 +728,7 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
       <p className="summary" data-tour="summary">
         {describeProcess(analysis).join(" ")}
       </p>
+      {coverage && <p className="coverage-note">{coverage}</p>}
 
       {/* What a reader needs first: the questions, where the text came from, and the whole process in one picture. */}
       {/* Always shown, with what Breadcrumb checked for: an empty card reads as checked, not as missing. */}
@@ -697,7 +755,12 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
                   </Locatable>
                   {p.passages && <PromptPassages id={p.id} passages={p.passages} text={text} locate={pointer} />}
                   {pasteSeq !== null && onAnnotate && (
-                    <button type="button" className="button button-small" onClick={() => onAnnotate(pasteTarget(pasteSeq))}>
+                    <button
+                      type="button"
+                      className="button button-small"
+                      onClick={() => onAnnotate(pasteTarget(pasteSeq))}
+                      aria-label={`Add comment: ${pasteTarget(pasteSeq).title}`}
+                    >
                       Add comment
                     </button>
                   )}
@@ -737,6 +800,18 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
             </li>
           ))}
         </ul>
+        {colourDoc && (
+          <div className="colour-doc">
+            <label className="colour-doc-switch">
+              <input type="checkbox" role="switch" checked={colourDoc.on} onChange={(e) => colourDoc.onToggle(e.currentTarget.checked)} />
+              <span>Colour the whole Doc</span>
+            </label>
+            <p className="colour-doc-hint">
+              Marks each piece of text that wasn't typed in the Doc, in these colours. Typed text stays plain.
+            </p>
+            {colourDoc.note && <p className="locate-note">{colourDoc.note}</p>}
+          </div>
+        )}
       </div>
 
       {/* The overview: the whole writing process in one picture, before the details. */}

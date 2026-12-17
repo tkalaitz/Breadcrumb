@@ -247,6 +247,15 @@ h3 {
   margin: -4px 0 0;
   line-height: 1.5;
 }
+/* What Breadcrumb could see on this computer: read with the summary, before the details. */
+.coverage-note {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
 .card {
   padding: 16px;
   border: 1px solid var(--border);
@@ -285,17 +294,23 @@ h3 {
 .fold {
   padding: 0;
 }
+.fold-heading {
+  margin: 0;
+  font: inherit;
+}
 .fold-summary {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  width: 100%;
   padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
-  list-style: none;
   border-radius: var(--radius);
-}
-.fold-summary::-webkit-details-marker {
-  display: none;
 }
 .fold-summary:hover .card-title {
   text-decoration: underline;
@@ -320,7 +335,7 @@ h3 {
   color: var(--text-2);
   transition: transform 160ms ease-out;
 }
-.fold[open] > .fold-summary .fold-chevron {
+.fold.is-open .fold-chevron {
   transform: rotate(180deg);
 }
 .fold-body {
@@ -480,6 +495,34 @@ h3 {
 .locate-caution[aria-pressed="true"] {
   background: color-mix(in srgb, var(--caution) 16%, transparent);
 }
+/* The switch that colours the whole Doc, under the sources list. */
+.colour-doc {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.colour-doc-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.colour-doc-switch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.colour-doc-hint {
+  margin: 2px 0 0 24px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.colour-doc .locate-note {
+  margin-left: 24px;
+}
 .locate-note {
   margin: 4px 0 0;
   font-size: 12px;
@@ -616,6 +659,8 @@ h3 {
 }
 .locate.doc-map-row {
   align-items: center;
+  /* The rows sit one under another: each needs 24px to click (WCAG 2.5.8). */
+  min-height: 24px;
   margin: 0 -6px;
   padding: 3px 6px;
 }
@@ -736,6 +781,19 @@ h3 {
 .seg-block { background: var(--seg-block); box-shadow: inset 0 0 0 1px var(--seg-paste-edge); }
 .seg-annotated { background: var(--seg-annotated); box-shadow: inset 0 0 0 1px var(--seg-annotated-edge); }
 .seg-other { background: var(--seg-other); box-shadow: inset 0 0 0 1px var(--seg-other-edge); }
+/* High-contrast modes drop background colours, and with them the bars and swatches. Keep their colours, with an edge
+   in the system's text colour so each piece stands apart (WCAG 1.4.11). */
+@media (forced-colors: active) {
+  .seg-typed,
+  .seg-paste-external,
+  .seg-block,
+  .seg-annotated,
+  .seg-other {
+    forced-color-adjust: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
 
 .data-table {
   width: 100%;

@@ -74,7 +74,7 @@ The panel opens with what a reader needs first. The details sit below, under **M
 
 | Part | What it shows |
 | --- | --- |
-| Summary | A few sentences on when the Doc was written, in how many sittings, and how the text got into the Doc. |
+| Summary | A few sentences on when the Doc was written, in how many sittings, and how the text got into the Doc. Under them, a line says in how many of the writing sessions Breadcrumb was running on this computer. Breadcrumb can label text **Pasted from elsewhere** only in those sessions. |
 | Questions for the writer | Places where the edit history shows what happened, but not why, such as a long paste. Only the writer can answer them. A question about many passages lists them when you click **Show the passages**. The card always shows, with a list of what Breadcrumb checks for, so "None found" means it checked. |
 | Where the text came from | The share of the text that the writer typed, pasted, or added all at once. Point at a label to see what it means. |
 | Word count over time | A line chart of the number of words in the draft. Gradual rises indicate typed text. Spikes indicate pasted chunks of text. Dips indicate large deletions. A date under the chart marks the first session of that day. |
@@ -95,7 +95,7 @@ Under **More detail**:
 | Yellow | Text that appeared all at once. Solid yellow is text that Breadcrumb saw pasted. Pale yellow is text whose origin Breadcrumb doesn't know. |
 | Orange | A question to ask, or a place in the replay to ask about. |
 
-Click a question, a passage under a question, a bar in **Section by section**, or a row in **Text that wasn't typed** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. A section from the bars is highlighted in the bar's colors, so you can see which of its text was typed and which appeared all at once. To save the whole analysis as a PDF, click **Export report**.
+Click a question, a passage under a question, a bar in **Section by section**, or a row in **Text that wasn't typed** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. A section from the bars is highlighted in the bar's colors, so you can see which of its text was typed and which appeared all at once. To mark all the text that wasn't typed at once, turn on **Colour the whole Doc** under **Where the text came from**. Typed text stays plain, and each other piece gets its color with an underline: solid for a paste, dashed for text added all at once, dotted for the rest. To save the whole analysis as a PDF, click **Export report**. The report ends with the Doc's whole text, with each piece that wasn't typed marked in its color: typed text stays plain.
 
 ### What Breadcrumb can't tell
 
@@ -110,7 +110,7 @@ Breadcrumb sends no data to any server except Google's, and it has no server of 
 - **What it reads:** the edit history of the Doc that is open, from Google Docs, with your own Google account. It can see only Docs that you can already edit.
 - **What it adds to Google Docs, if you connect your Google account (not yet possible in the download on GitHub):** your comments, as comments on the Doc. Everyone who can see the Doc's comments can read them. Breadcrumb reads only the comments that it added, and changes only the ones that you wrote. Google asks for access to your Google Drive files because it has no narrower permission for comments. Breadcrumb uses that access only for the Doc's comments. To take the access back, click **Disconnect**.
 - **What it keeps:** a copy of each Doc's converted history and of its Breadcrumb comments, and any comments that you wrote before you connected, stored in this browser on this computer. The copies stay for 14 days after you last open the Doc. To delete them sooner, click **Forget it now** at the bottom of the panel. Comments that are only in this browser stay until you delete them.
-- **What it notes while a Doc is open:** pastes, drops, and input-method events, kept as fingerprints of the text, never the text itself. These notes let Breadcrumb on that computer label a paste as **Pasted from elsewhere**.
+- **What it notes while a Doc is open:** pastes, drops, and input-method events, kept as fingerprints of the text, never the text itself, and the times when the Doc was open. These notes let Breadcrumb on that computer label a paste as **Pasted from elsewhere**, and say in how many writing sessions it was running.
 - **What Chrome asks you to allow:** the side panel, storage in the browser, access to pages on `docs.google.com/document`, and signing in with Google (for comments).
 
 When you remove Breadcrumb, Chrome deletes everything that it stored.

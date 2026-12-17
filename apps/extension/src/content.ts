@@ -7,7 +7,19 @@
  *    a paste from text that merely arrived in one block. The text itself is never stored.
  */
 import { findLatestRevision, matchHash, parseRevisionsResponse, parseSignedInUser, type DocsSignal } from "@breadcrumb/gdocs";
-import { DOC_URL, signalsKey, type DocInfo, type HighlightResult, type PageEvent, type PanelRequest, type Reply, type ShareResult } from "./messages";
+import {
+  DOC_URL,
+  openTimesKey,
+  signalsKey,
+  type DocInfo,
+  type HighlightResult,
+  type PageEvent,
+  type PanelRequest,
+  type Reply,
+  type ShareResult,
+  type SourcesResult,
+  type OpenTimes,
+} from "./messages";
 
 const MAX_SIGNALS = 2_000;
 const CHUNK_GUARD = 2_000; // never ask Docs for more than this many revisions at once
@@ -61,6 +73,11 @@ async function handle(req: PanelRequest): Promise<unknown> {
       return null;
     case "bc:clear":
       toPage({ type: "clear" });
+      return null;
+    case "bc:sources":
+      return colourSources(req);
+    case "bc:sources-off":
+      toPage({ type: "sources-off" });
       return null;
     case "bc:share":
       return openShare();
@@ -118,6 +135,15 @@ function highlight(req: Extract<PanelRequest, { type: "bc:highlight" }>): Promis
     // Searching a long Doc scrolls through it a screen at a time; give up well before the panel would.
     setTimeout(() => waiting.delete(id) && resolve({ found: false, reason: "missing" }), 12_000);
   });
+}
+
+function colourSources(req: Extract<PanelRequest, { type: "bc:sources" }>): SourcesResult {
+  if (document.documentElement.dataset.breadcrumbPainted !== "1") return { shown: false, reason: "reload" };
+  toPage({ type: "sources", docsTab: req.docsTab, text: req.text, parts: req.parts });
+  // "t.0" is the first Docs tab, which a URL without ?tab= also shows.
+  const shown = new URL(location.href).searchParams.get("tab") ?? "t.0";
+  if (req.docsTab && req.docsTab !== shown) return { shown: false, reason: "other-tab" };
+  return { shown: true };
 }
 
 window.addEventListener("message", (e) => {
@@ -199,4 +225,40 @@ if (currentDoc()) {
       attach();
     }, 250);
   }).observe(document.documentElement, { childList: true, subtree: true });
+}
+
+// ---------------------------------------------------------------------------
+// When the Doc is open
+// ---------------------------------------------------------------------------
+
+/** How often the page notes that it's still open. Chrome may slow a hidden tab's timers to once a minute. */
+const BEAT_MS = 30_000;
+/** A gap shorter than this joins two stretches into one: a hidden tab's slower timer, or a quick reload. */
+const JOIN_MS = 5 * 60_000;
+const MAX_OPEN_TIMES = 2_000;
+
+/** Extends the stretch that ends at the last beat, or starts a new one. Saves run one after another, like signals. */
+function beat(): void {
+  const doc = currentDoc();
+  if (!doc) return;
+  const key = openTimesKey(doc.docId);
+  const now = Date.now();
+  saving = saving
+    .then(async () => {
+      const stored = ((await chrome.storage.local.get(key))[key] as OpenTimes | undefined) ?? [];
+      const last = stored[stored.length - 1];
+      if (last && now - last[1] <= JOIN_MS && now >= last[0]) last[1] = now;
+      else stored.push([now, now]);
+      await chrome.storage.local.set({ [key]: stored.slice(-MAX_OPEN_TIMES) });
+    })
+    .catch(() => {
+      /* the extension was updated or removed while this page stayed open */
+    });
+}
+
+if (currentDoc()) {
+  beat();
+  setInterval(beat, BEAT_MS);
+  // Leaving the page notes the last moment too.
+  addEventListener("pagehide", beat);
 }

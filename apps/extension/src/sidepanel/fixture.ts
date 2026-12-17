@@ -143,8 +143,11 @@ export function fixtureBridge(): Bridge {
         // line can be seen. "?missing" shows the message for a passage that can't be found.
         case "bc:highlight":
           return (new URLSearchParams(location.search).has("missing") ? { found: false, reason: "missing" } : { found: true }) as never;
+        case "bc:sources":
+          return { shown: true } as never;
         case "bc:line":
         case "bc:clear":
+        case "bc:sources-off":
           return null as never;
         case "bc:share":
           return { opened: !new URLSearchParams(location.search).has("noshare"), summary: "Private to only me" } as never;
@@ -152,6 +155,12 @@ export function fixtureBridge(): Bridge {
     },
     // Live paste signals are stored on the writer's computer, so a reviewer's browser has none.
     signals: async () => (signedInUser === WRITER ? doc.signals : []),
+    // The writer's browser had the Doc open, with Breadcrumb running, during the last hour of writing.
+    openTimes: async () => {
+      if (signedInUser !== WRITER) return [];
+      const last = Math.max(...doc.changelog.filter((e) => e[2] === WRITER).map((e) => e[1]));
+      return [[last - 3_600_000, last]];
+    },
     onActiveTabChange: () => () => {},
     onPageEvent: () => () => {},
     reloadTab: () => location.reload(),

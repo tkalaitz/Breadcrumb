@@ -14,7 +14,7 @@ import { Report, type ReportComment, type ReportData } from "./Report";
 /**
  * The report page, opened by the panel's Export report button. It rebuilds the analysis from the history the panel
  * already cached in this browser, shows it as pages, and opens the print dialog, where "Save as PDF" makes the file.
- * URL: report.html?doc=&tab=&title=&user=&signals=[&noprint]
+ * URL: report.html?doc=&tab=&title=&user=&signals=[&seen=&partly=][&noprint]
  */
 const params = new URLSearchParams(location.search);
 const root = createRoot(document.getElementById("root")!);
@@ -79,6 +79,8 @@ async function load(): Promise<ReportData | null> {
       share: p.share,
     })),
     livePastes: Number(params.get("signals") ?? 0),
+    // Worked out by the panel, which knows when this browser had the Doc open.
+    seenHere: params.has("seen") ? { seen: Number(params.get("seen")), partly: Number(params.get("partly") ?? 0) } : null,
     comments,
     commentsReadAt: shared?.at ?? null,
     generatedAt: Date.now(),

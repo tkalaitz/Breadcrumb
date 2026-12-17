@@ -27,7 +27,9 @@ import {
   plural,
   SOURCE_INFO,
   SOURCE_ORDER,
+  sourceParagraphs,
   WritingDays,
+  describeCoverage,
   type SourceKey,
 } from "@breadcrumb/ui";
 
@@ -46,6 +48,8 @@ export interface ReportData {
   contributors: { label: string; share: number }[];
   /** Pastes Breadcrumb recorded on this computer (writer's view only). */
   livePastes: number;
+  /** How many of the writing sessions Breadcrumb was running for on the computer that made the report (see coverageOf). */
+  seenHere: { seen: number; partly: number } | null;
   /** Every comment on this tab: the Doc's Google Docs comments that Breadcrumb wrote, then those only in this browser. */
   comments: ReportComment[];
   /** When the Doc's comments were last read from Google Docs, if they were. */
@@ -84,6 +88,7 @@ export function Report({ data }: { data: ReportData }) {
   const { analysis: a } = data;
   const { pacing, rhythm, composition, ledger, prompts, text } = a;
   const summary = describeProcess(a);
+  const coverage = data.seenHere ? describeCoverage({ sessions: pacing.sessions.length, ...data.seenHere }) : null;
   const map = passageMap(a, data.outline);
   const sections = map.kind === "sections";
   const times = new Map(passageTimes(map, a).map((r) => [r.passage.id, r.ms]));
@@ -117,6 +122,7 @@ export function Report({ data }: { data: ReportData }) {
       <section>
         <h2>Summary</h2>
         <p className="report-summary">{summary.join(" ")}</p>
+        {coverage && <p className="report-coverage">{coverage.replace("this computer", "the computer that made this report")}</p>}
         <dl className="report-figures">
           <div>
             <dt>Words</dt>
@@ -183,8 +189,8 @@ export function Report({ data }: { data: ReportData }) {
           <table className="report-table">
             <thead>
               <tr>
-                <th>Account</th>
-                <th className="num">Share of added text</th>
+                <th scope="col">Account</th>
+                <th scope="col" className="num">Share of added text</th>
               </tr>
             </thead>
             <tbody>
@@ -210,8 +216,8 @@ export function Report({ data }: { data: ReportData }) {
         <table className="report-table">
           <thead>
             <tr>
-              <th>Source</th>
-              <th className="num">Share of the text</th>
+              <th scope="col">Source</th>
+              <th scope="col" className="num">Share of the text</th>
             </tr>
           </thead>
           <tbody>
@@ -232,10 +238,10 @@ export function Report({ data }: { data: ReportData }) {
         <table className="report-table report-passages">
           <thead>
             <tr>
-              <th>{sections ? "Section" : "¶"}</th>
-              <th>Main source</th>
-              <th>Details</th>
-              <th className="num">Writing time</th>
+              <th scope="col">{sections ? "Section" : "¶"}</th>
+              <th scope="col">Main source</th>
+              <th scope="col">Details</th>
+              <th scope="col" className="num">Writing time</th>
             </tr>
           </thead>
           <tbody>
@@ -280,10 +286,10 @@ export function Report({ data }: { data: ReportData }) {
           <table className="report-table">
             <thead>
               <tr>
-                <th>When</th>
-                <th>What</th>
-                <th className="num">Words</th>
-                <th className="num">Still in Doc</th>
+                <th scope="col">When</th>
+                <th scope="col">What</th>
+                <th scope="col" className="num">Words</th>
+                <th scope="col" className="num">Still in Doc</th>
               </tr>
             </thead>
             {OUTCOME_ORDER.map((outcome) => {
@@ -344,11 +350,11 @@ export function Report({ data }: { data: ReportData }) {
         <table className="report-table">
           <thead>
             <tr>
-              <th>Session</th>
-              <th>When</th>
-              <th className="num">Writing time</th>
-              <th className="num">Added</th>
-              <th className="num">Deleted</th>
+              <th scope="col">Session</th>
+              <th scope="col">When</th>
+              <th scope="col" className="num">Writing time</th>
+              <th scope="col" className="num">Added</th>
+              <th scope="col" className="num">Deleted</th>
             </tr>
           </thead>
           <tbody>
@@ -447,7 +453,61 @@ export function Report({ data }: { data: ReportData }) {
           accepted suggestion or text written in a different app. Breadcrumb asks about these places, and only the writer can answer.
         </p>
       </section>
+
+      <SourceTextSection data={data} />
     </article>
+  );
+}
+
+/**
+ * The whole text as it is now, with each piece that wasn't typed marked in its source's colour and underline (report.css):
+ * the same colours as the sources bar, and an underline style so colour is not the only cue. Typed text stays plain. It comes last, since it is as long as the Doc.
+ */
+function SourceTextSection({ data }: { data: ReportData }) {
+  const paragraphs = sourceParagraphs(data.analysis, data.outline);
+  const present = SOURCE_ORDER.filter((key) => key !== "typed" && paragraphs.some((p) => p.runs.some((r) => r.key === key)));
+  return (
+    <section className="report-source-text">
+      <h2>The text, coloured by source</h2>
+      <p className="report-note report-lead">
+        The Doc's text as it is now. Text with no colour was typed in the Doc. Each other piece is marked with the colour and underline of
+        where it came from. A piece that moved keeps the source it had when it first appeared.
+      </p>
+      {present.length > 0 && (
+        <ul className="source-text-key">
+          {present.map((key) => {
+            const group = key === "annotated" ? "annotated" : groupOf(key);
+            return (
+              <li key={key}>
+                <mark className={`source-mark mark-${group}`}>
+                  {SOURCE_INFO[key].label}
+                </mark>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="source-text">
+        {paragraphs.map((p) => {
+          const Tag = p.role === "body" ? "p" : "h3";
+          return (
+            <Tag key={p.from} className={`source-text-${p.role}`}>
+              {p.runs.map((r, i) =>
+                r.key === null ? (
+                  <span key={i}>{r.text}</span>
+                ) : (
+                  <mark key={i} className={`source-mark mark-${r.group}`}>
+                    <span className="sr-only">[{SOURCE_INFO[r.key].label}:] </span>
+                    {r.text}
+                    <span className="sr-only"> [end]</span>
+                  </mark>
+                ),
+              )}
+            </Tag>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

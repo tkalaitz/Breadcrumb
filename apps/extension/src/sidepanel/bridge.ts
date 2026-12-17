@@ -2,7 +2,7 @@
 import type { DocsSignal } from "@breadcrumb/gdocs";
 import { googleComments, GOOGLE_CLIENT_ID } from "../comments/google";
 import type { CommentsService } from "../comments/service";
-import { DOC_URL, signalsKey, type PageEvent, type PanelRequest, type PanelResponse, type Reply } from "../messages";
+import { DOC_URL, openTimesKey, signalsKey, type OpenTimes, type PageEvent, type PanelRequest, type PanelResponse, type Reply } from "../messages";
 
 export interface ActiveTab {
   tabId: number;
@@ -15,6 +15,8 @@ export interface Bridge {
   activeTab(): Promise<ActiveTab | null>;
   request<R extends PanelRequest>(tabId: number, req: R): Promise<PanelResponse<R>>;
   signals(docId: string): Promise<DocsSignal[]>;
+  /** When the Doc was open in this browser with Breadcrumb running (see openTimesKey). */
+  openTimes(docId: string): Promise<OpenTimes>;
   onActiveTabChange(listener: () => void): () => void;
   /** Events from the Doc's page, such as the reader putting a highlight away. */
   onPageEvent(listener: (event: PageEvent) => void): () => void;
@@ -51,6 +53,10 @@ export const chromeBridge: Bridge = {
   async signals(docId) {
     const key = signalsKey(docId);
     return ((await chrome.storage.local.get(key))[key] as DocsSignal[] | undefined) ?? [];
+  },
+  async openTimes(docId) {
+    const key = openTimesKey(docId);
+    return ((await chrome.storage.local.get(key))[key] as OpenTimes | undefined) ?? [];
   },
   onActiveTabChange(listener) {
     const onUpdated = (_id: number, info: { url?: string; status?: string }) => (info.url || info.status === "complete") && listener();

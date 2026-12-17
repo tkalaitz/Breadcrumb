@@ -18,6 +18,8 @@ This page lists those ideas. Each one fits Breadcrumb's design principles (secti
 
 ### 1. Say how much of the writing Breadcrumb actually saw
 
+*Built on 17 December 2026: Breadcrumb now notes when a Doc is open in the browser, and a line under the summary says in how many writing sessions it was running.*
+
 Breadcrumb can tell that text was pasted only if the extension was running while the writer worked. It can't tell for writing done before the writer installed it, or on a computer without it. In that case, Breadcrumb knows only that a large amount of text appeared at once, not how it got there.
 
 A reader should know this before reading the rest of the report. The report should open with a plain statement, such as: "Breadcrumb was running for 4 of the 11 writing sessions. Pasted text can be identified only in those 4." Workings opens its reports the same way, by saying what it could and couldn't record.
