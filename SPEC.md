@@ -432,7 +432,7 @@ Students shouldn't have to switch word processors. The Chrome extension brings B
 - **Prompts:** with 3 or fewer large blocks, each gets its own neutral question ("¶3 was added as one 60-word block. Where was it drafted?"). With more, they're summarized in a single prompt, so writers who draft elsewhere aren't buried.
 - **Ledger:** blocks of 100+ characters are listed and can be annotated.
 
-**Live signals.** While a Doc is open, the content script records paste, drop and composition events as `{kind, time, hash, length}` (never text), which upgrade matching blocks.
+**Live signals.** While a Doc is open, the content script records paste, drop and composition events as `{kind, time, hash, length}` (never text), which upgrade matching blocks. It also notes when the Doc is open, as `[from, to]` stretches extended every 30 s (`bc:open:<docId>`). The panel compares them with the sessions to say how many it saw: a session counts as seen when Breadcrumb ran for 90% of it, or when a paste was noted in it (older versions noted no open times). Added 2026-12-17.
 
 **Side panel.** It caches the converted history in IndexedDB, syncs incrementally (8-second polling while open), follows the Docs tab shown in the page, and stores annotations per Doc and tab. Its UI is the same `ProcessPanel` as the web app (now `@breadcrumb/ui`).
 

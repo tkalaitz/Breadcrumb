@@ -247,6 +247,15 @@ h3 {
   margin: -4px 0 0;
   line-height: 1.5;
 }
+/* What Breadcrumb could see on this computer: read with the summary, before the details. */
+.coverage-note {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
 .card {
   padding: 16px;
   border: 1px solid var(--border);

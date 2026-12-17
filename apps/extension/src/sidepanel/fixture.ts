@@ -155,6 +155,12 @@ export function fixtureBridge(): Bridge {
     },
     // Live paste signals are stored on the writer's computer, so a reviewer's browser has none.
     signals: async () => (signedInUser === WRITER ? doc.signals : []),
+    // The writer's browser had the Doc open, with Breadcrumb running, during the last hour of writing.
+    openTimes: async () => {
+      if (signedInUser !== WRITER) return [];
+      const last = Math.max(...doc.changelog.filter((e) => e[2] === WRITER).map((e) => e[1]));
+      return [[last - 3_600_000, last]];
+    },
     onActiveTabChange: () => () => {},
     onPageEvent: () => () => {},
     reloadTab: () => location.reload(),

@@ -116,6 +116,13 @@ export type Reply<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /** Where live signals for a Doc are kept (chrome.storage.local). Hashes only, never text. */
 export const signalsKey = (docId: string) => `bc:signals:${docId}`;
+
+/**
+ * When a Doc was open in this browser with Breadcrumb running, as [from, to] times (ms). Times only, never text. The
+ * panel uses them to say how many writing sessions Breadcrumb saw, since only those can have pastes labelled.
+ */
+export const openTimesKey = (docId: string) => `bc:open:${docId}`;
+export type OpenTimes = [number, number][];
 export type StoredSignals = DocsSignal[];
 
 /** Matches a Google Docs document URL. Group 1: path prefix (keeps the signed-in account, e.g. /u/1). Group 2: doc ID. */

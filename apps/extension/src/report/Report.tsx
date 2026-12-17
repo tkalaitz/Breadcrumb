@@ -29,6 +29,7 @@ import {
   SOURCE_ORDER,
   sourceParagraphs,
   WritingDays,
+  describeCoverage,
   type SourceKey,
 } from "@breadcrumb/ui";
 
@@ -47,6 +48,8 @@ export interface ReportData {
   contributors: { label: string; share: number }[];
   /** Pastes Breadcrumb recorded on this computer (writer's view only). */
   livePastes: number;
+  /** How many of the writing sessions Breadcrumb was running for on the computer that made the report (see coverageOf). */
+  seenHere: { seen: number; partly: number } | null;
   /** Every comment on this tab: the Doc's Google Docs comments that Breadcrumb wrote, then those only in this browser. */
   comments: ReportComment[];
   /** When the Doc's comments were last read from Google Docs, if they were. */
@@ -85,6 +88,7 @@ export function Report({ data }: { data: ReportData }) {
   const { analysis: a } = data;
   const { pacing, rhythm, composition, ledger, prompts, text } = a;
   const summary = describeProcess(a);
+  const coverage = data.seenHere ? describeCoverage({ sessions: pacing.sessions.length, ...data.seenHere }) : null;
   const map = passageMap(a, data.outline);
   const sections = map.kind === "sections";
   const times = new Map(passageTimes(map, a).map((r) => [r.passage.id, r.ms]));
@@ -118,6 +122,7 @@ export function Report({ data }: { data: ReportData }) {
       <section>
         <h2>Summary</h2>
         <p className="report-summary">{summary.join(" ")}</p>
+        {coverage && <p className="report-coverage">{coverage.replace("this computer", "the computer that made this report")}</p>}
         <dl className="report-figures">
           <div>
             <dt>Words</dt>

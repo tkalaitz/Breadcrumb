@@ -191,6 +191,12 @@ html.report .logo-light {
   font-weight: 600;
   break-after: avoid;
 }
+.report-coverage {
+  margin: 0 0 12px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-2);
+}
 .report-lead {
   margin: 0 0 10px;
 }

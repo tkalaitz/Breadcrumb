@@ -101,6 +101,8 @@ interface Props {
   locate?: LocateProps;
   /** The switch that colours the whole Doc by where its text came from. Omit where there's no Doc beside the panel. */
   colourDoc?: ColourDocProps;
+  /** How much of the writing Breadcrumb saw on this computer, in words (see describeCoverage). Shown under the summary. */
+  coverage?: string | null;
   /** Who wrote a comment, for comments shared in the Doc. Undefined for a comment saved only in this browser. */
   commentAuthor?: (id: string) => string | undefined;
 }
@@ -614,7 +616,7 @@ export function ProcessPanel(props: Props) {
 
 const noAuthor = () => undefined;
 
-function Panel({ analysis, outline, annotations, onAnnotate, about, children, locate, colourDoc }: Props) {
+function Panel({ analysis, outline, annotations, onAnnotate, about, children, locate, colourDoc, coverage }: Props) {
   const [allSessions, setAllSessions] = useState(false);
   // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
   // Building it replays every edit, which takes a while on a long Doc, so it waits until its section is opened.
@@ -726,6 +728,7 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
       <p className="summary" data-tour="summary">
         {describeProcess(analysis).join(" ")}
       </p>
+      {coverage && <p className="coverage-note">{coverage}</p>}
 
       {/* What a reader needs first: the questions, where the text came from, and the whole process in one picture. */}
       {/* Always shown, with what Breadcrumb checked for: an empty card reads as checked, not as missing. */}

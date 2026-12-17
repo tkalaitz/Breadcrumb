@@ -9,6 +9,7 @@
 import { findLatestRevision, matchHash, parseRevisionsResponse, parseSignedInUser, type DocsSignal } from "@breadcrumb/gdocs";
 import {
   DOC_URL,
+  openTimesKey,
   signalsKey,
   type DocInfo,
   type HighlightResult,
@@ -17,6 +18,7 @@ import {
   type Reply,
   type ShareResult,
   type SourcesResult,
+  type OpenTimes,
 } from "./messages";
 
 const MAX_SIGNALS = 2_000;
@@ -223,4 +225,40 @@ if (currentDoc()) {
       attach();
     }, 250);
   }).observe(document.documentElement, { childList: true, subtree: true });
+}
+
+// ---------------------------------------------------------------------------
+// When the Doc is open
+// ---------------------------------------------------------------------------
+
+/** How often the page notes that it's still open. Chrome may slow a hidden tab's timers to once a minute. */
+const BEAT_MS = 30_000;
+/** A gap shorter than this joins two stretches into one: a hidden tab's slower timer, or a quick reload. */
+const JOIN_MS = 5 * 60_000;
+const MAX_OPEN_TIMES = 2_000;
+
+/** Extends the stretch that ends at the last beat, or starts a new one. Saves run one after another, like signals. */
+function beat(): void {
+  const doc = currentDoc();
+  if (!doc) return;
+  const key = openTimesKey(doc.docId);
+  const now = Date.now();
+  saving = saving
+    .then(async () => {
+      const stored = ((await chrome.storage.local.get(key))[key] as OpenTimes | undefined) ?? [];
+      const last = stored[stored.length - 1];
+      if (last && now - last[1] <= JOIN_MS && now >= last[0]) last[1] = now;
+      else stored.push([now, now]);
+      await chrome.storage.local.set({ [key]: stored.slice(-MAX_OPEN_TIMES) });
+    })
+    .catch(() => {
+      /* the extension was updated or removed while this page stayed open */
+    });
+}
+
+if (currentDoc()) {
+  beat();
+  setInterval(beat, BEAT_MS);
+  // Leaving the page notes the last moment too.
+  addEventListener("pagehide", beat);
 }

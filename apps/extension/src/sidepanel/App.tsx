@@ -20,12 +20,14 @@ import {
   InfoTip,
   Logo,
   plural,
+  coverageOf,
+  describeCoverage,
   ProcessPanel,
   TipHeading,
   type AnnotationTarget,
   type TipContent,
 } from "@breadcrumb/ui";
-import type { DocInfo } from "../messages";
+import type { DocInfo, OpenTimes } from "../messages";
 import { NotConnectedError, type Bridge } from "./bridge";
 import {
   dropImport,
@@ -238,6 +240,11 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
   const lockedBy = editing && !editing.mine ? editing.author : undefined;
   const pointer = usePointer(bridge, view.tabId, tab?.id ?? null);
   const colourDoc = useDocColours(bridge, view.tabId, tab?.id ?? null);
+  const seenHere = useSeenHere(bridge, info.docId);
+  const coverage = useMemo(
+    () => (analysis ? coverageOf(analysis.pacing.sessions, seenHere.open, seenHere.signalTimes) : null),
+    [analysis, seenHere],
+  );
   // The analysis runs in a background worker, so the panel stays responsive while a long Doc is worked out.
   const analyzer = useMemo(() => new Analyzer(), []);
   useEffect(() => () => analyzer.dispose(), [analyzer]);
@@ -289,6 +296,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
       title: info.title,
       user: info.signedInUser ?? "",
       signals: String(state.usedSignals.length),
+      ...(coverage ? { seen: String(coverage.seen), partly: String(coverage.partly) } : {}),
     });
     bridge.openPage(`report.html?${q}`);
   };
@@ -347,6 +355,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
           about={about(state.usedSignals.length)}
           locate={pointer.locate}
           colourDoc={colourDoc}
+          coverage={coverage && describeCoverage(coverage)}
           onAnnotate={setAnnotating}
           commentAuthor={(id) => comments.byId.get(id)?.author}
         >
@@ -375,6 +384,28 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
   );
 }
 
+/**
+ * When this browser had the Doc open with Breadcrumb running, and the times of the pastes it noted: read again every
+ * half minute, as the page adds to them.
+ */
+function useSeenHere(bridge: Bridge, docId: string): { open: OpenTimes; signalTimes: number[] } {
+  const [seen, setSeen] = useState<{ open: OpenTimes; signalTimes: number[] }>({ open: [], signalTimes: [] });
+  useEffect(() => {
+    let current = true;
+    const read = async () => {
+      const [open, signals] = await Promise.all([bridge.openTimes(docId), bridge.signals(docId)]);
+      if (current) setSeen({ open, signalTimes: signals.map((s) => s.t) });
+    };
+    void read().catch(() => {});
+    const id = setInterval(() => void read().catch(() => {}), 30_000);
+    return () => {
+      current = false;
+      clearInterval(id);
+    };
+  }, [bridge, docId]);
+  return seen;
+}
+
 function about(livePastes: number): TipContent {
   return [
     "Breadcrumb builds this from the Doc's edit history, which comes from Google's servers.",
@@ -392,7 +423,7 @@ function about(livePastes: number): TipContent {
 
 const PRIVACY: TipContent = [
   "Breadcrumb uses your Google account to read the edit history of a Doc from Google.",
-  "Breadcrumb records pastes while a Doc is open in this browser.",
+  "Breadcrumb records pastes, and the times when a Doc is open, while the Doc is open in this browser. It never records the text.",
   `This browser keeps a copy of each Doc's edit history for ${KEEP_DAYS} days after you last open the Doc.`,
   ...(GOOGLE_CLIENT_ID
     ? [
