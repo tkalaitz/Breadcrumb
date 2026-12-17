@@ -486,6 +486,34 @@ h3 {
 .locate-caution[aria-pressed="true"] {
   background: color-mix(in srgb, var(--caution) 16%, transparent);
 }
+/* The switch that colours the whole Doc, under the sources list. */
+.colour-doc {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.colour-doc-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.colour-doc-switch input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.colour-doc-hint {
+  margin: 2px 0 0 24px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.colour-doc .locate-note {
+  margin-left: 24px;
+}
 .locate-note {
   margin: 4px 0 0;
   font-size: 12px;

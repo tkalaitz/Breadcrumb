@@ -143,8 +143,11 @@ export function fixtureBridge(): Bridge {
         // line can be seen. "?missing" shows the message for a passage that can't be found.
         case "bc:highlight":
           return (new URLSearchParams(location.search).has("missing") ? { found: false, reason: "missing" } : { found: true }) as never;
+        case "bc:sources":
+          return { shown: true } as never;
         case "bc:line":
         case "bc:clear":
+        case "bc:sources-off":
           return null as never;
         case "bc:share":
           return { opened: !new URLSearchParams(location.search).has("noshare"), summary: "Private to only me" } as never;

@@ -27,6 +27,7 @@ import {
   plural,
   SOURCE_INFO,
   SOURCE_ORDER,
+  sourceParagraphs,
   WritingDays,
   type SourceKey,
 } from "@breadcrumb/ui";
@@ -447,7 +448,61 @@ export function Report({ data }: { data: ReportData }) {
           accepted suggestion or text written in a different app. Breadcrumb asks about these places, and only the writer can answer.
         </p>
       </section>
+
+      <SourceTextSection data={data} />
     </article>
+  );
+}
+
+/**
+ * The whole text as it is now, with each piece that wasn't typed marked in its source's colour and underline (report.css):
+ * the same colours as the sources bar, and an underline style so colour is not the only cue. Typed text stays plain. It comes last, since it is as long as the Doc.
+ */
+function SourceTextSection({ data }: { data: ReportData }) {
+  const paragraphs = sourceParagraphs(data.analysis, data.outline);
+  const present = SOURCE_ORDER.filter((key) => key !== "typed" && paragraphs.some((p) => p.runs.some((r) => r.key === key)));
+  return (
+    <section className="report-source-text">
+      <h2>The text, coloured by source</h2>
+      <p className="report-note report-lead">
+        The Doc's text as it is now. Text with no colour was typed in the Doc. Each other piece is marked with the colour and underline of
+        where it came from. A piece that moved keeps the source it had when it first appeared.
+      </p>
+      {present.length > 0 && (
+        <ul className="source-text-key">
+          {present.map((key) => {
+            const group = key === "annotated" ? "annotated" : groupOf(key);
+            return (
+              <li key={key}>
+                <mark className={`source-mark mark-${group}`}>
+                  {SOURCE_INFO[key].label}
+                </mark>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="source-text">
+        {paragraphs.map((p) => {
+          const Tag = p.role === "body" ? "p" : "h3";
+          return (
+            <Tag key={p.from} className={`source-text-${p.role}`}>
+              {p.runs.map((r, i) =>
+                r.key === null ? (
+                  <span key={i}>{r.text}</span>
+                ) : (
+                  <mark key={i} className={`source-mark mark-${r.group}`}>
+                    <span className="sr-only">[{SOURCE_INFO[r.key].label}:] </span>
+                    {r.text}
+                    <span className="sr-only"> [end]</span>
+                  </mark>
+                ),
+              )}
+            </Tag>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

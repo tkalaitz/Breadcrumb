@@ -95,7 +95,7 @@ Under **More detail**:
 | Yellow | Text that appeared all at once. Solid yellow is text that Breadcrumb saw pasted. Pale yellow is text whose origin Breadcrumb doesn't know. |
 | Orange | A question to ask, or a place in the replay to ask about. |
 
-Click a question, a passage under a question, a bar in **Section by section**, or a row in **Text that wasn't typed** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. A section from the bars is highlighted in the bar's colors, so you can see which of its text was typed and which appeared all at once. To save the whole analysis as a PDF, click **Export report**.
+Click a question, a passage under a question, a bar in **Section by section**, or a row in **Text that wasn't typed** to highlight that passage in the Doc. A line in the same color connects the panel to the passage. A section from the bars is highlighted in the bar's colors, so you can see which of its text was typed and which appeared all at once. To mark all the text that wasn't typed at once, turn on **Colour the whole Doc** under **Where the text came from**. Typed text stays plain, and each other piece gets its color with an underline: solid for a paste, dashed for text added all at once, dotted for the rest. To save the whole analysis as a PDF, click **Export report**. The report ends with the Doc's whole text, with each piece that wasn't typed marked in its color: typed text stays plain.
 
 ### What Breadcrumb can't tell
 

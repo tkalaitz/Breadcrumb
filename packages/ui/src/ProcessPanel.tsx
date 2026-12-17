@@ -99,6 +99,8 @@ interface Props {
   children?: ReactNode;
   /** Lets questions and pastes point at their passage in the Doc. Omit where there's no Doc beside the panel. */
   locate?: LocateProps;
+  /** The switch that colours the whole Doc by where its text came from. Omit where there's no Doc beside the panel. */
+  colourDoc?: ColourDocProps;
   /** Who wrote a comment, for comments shared in the Doc. Undefined for a comment saved only in this browser. */
   commentAuthor?: (id: string) => string | undefined;
 }
@@ -121,6 +123,22 @@ export interface LocateTarget {
   parts?: readonly { from: number; to: number; source: "typed" | "paste-external" | "block" | "annotated" | "other" }[];
   /** Snippets of the whole text with their offsets, so the page can scroll straight to the passage (see landmarks.ts). */
   landmarks?: readonly Landmark[];
+}
+
+/** A piece of the text that wasn't typed, for colouring the whole Doc. Offsets are in the tab's text. */
+export interface DocColourPart {
+  from: number;
+  to: number;
+  source: "paste-external" | "block" | "annotated" | "other";
+}
+
+export interface ColourDocProps {
+  on: boolean;
+  /** Why the Doc can't be coloured now, if it can't. */
+  note: string | null;
+  onToggle: (on: boolean) => void;
+  /** Called while the switch is on, with the text and its untyped pieces, and again whenever they change. */
+  onSources: (text: string, parts: readonly DocColourPart[]) => void;
 }
 
 export interface LocateProps {
@@ -596,7 +614,7 @@ export function ProcessPanel(props: Props) {
 
 const noAuthor = () => undefined;
 
-function Panel({ analysis, outline, annotations, onAnnotate, about, children, locate }: Props) {
+function Panel({ analysis, outline, annotations, onAnnotate, about, children, locate, colourDoc }: Props) {
   const [allSessions, setAllSessions] = useState(false);
   // The replay rebuilds the draft from the same sessions the analysis used. Until it's moved, it shows the draft as it is now.
   // Building it replays every edit, which takes a while on a long Doc, so it waits until its section is opened.
@@ -611,6 +629,21 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
     const id = requestIdleCallback(() => landmarksOf(text0), { timeout: 5000 });
     return () => cancelIdleCallback(id);
   }, [text0, Boolean(locate)]);
+  // While the switch is on, the Doc gets the text and its untyped pieces, and gets them again when they change.
+  const colourOn = Boolean(colourDoc?.on && analysis);
+  const docParts = useMemo(
+    () =>
+      colourOn && analysis
+        ? (sourceParts(analysis, 0, analysis.text.length).filter((p) => p.source !== "typed") as DocColourPart[])
+        : null,
+    [colourOn, analysis?.text, analysis?.spans],
+  );
+  const onSources = colourDoc?.onSources;
+  useEffect(() => {
+    if (docParts && analysis && onSources) onSources(analysis.text, docParts);
+    // onSources is a new function on every render of the extension's panel: following it would resend each time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docParts]);
   const heading = (
     <TipHeading as="h2" id="process-title" className="panel-title" tip={about}>
       Summary
@@ -764,6 +797,18 @@ function Panel({ analysis, outline, annotations, onAnnotate, about, children, lo
             </li>
           ))}
         </ul>
+        {colourDoc && (
+          <div className="colour-doc">
+            <label className="colour-doc-switch">
+              <input type="checkbox" role="switch" checked={colourDoc.on} onChange={(e) => colourDoc.onToggle(e.currentTarget.checked)} />
+              <span>Colour the whole Doc</span>
+            </label>
+            <p className="colour-doc-hint">
+              Marks each piece of text that wasn't typed in the Doc, in these colours. Typed text stays plain.
+            </p>
+            {colourDoc.note && <p className="locate-note">{colourDoc.note}</p>}
+          </div>
+        )}
       </div>
 
       {/* The overview: the whole writing process in one picture, before the details. */}

@@ -7,7 +7,17 @@
  *    a paste from text that merely arrived in one block. The text itself is never stored.
  */
 import { findLatestRevision, matchHash, parseRevisionsResponse, parseSignedInUser, type DocsSignal } from "@breadcrumb/gdocs";
-import { DOC_URL, signalsKey, type DocInfo, type HighlightResult, type PageEvent, type PanelRequest, type Reply, type ShareResult } from "./messages";
+import {
+  DOC_URL,
+  signalsKey,
+  type DocInfo,
+  type HighlightResult,
+  type PageEvent,
+  type PanelRequest,
+  type Reply,
+  type ShareResult,
+  type SourcesResult,
+} from "./messages";
 
 const MAX_SIGNALS = 2_000;
 const CHUNK_GUARD = 2_000; // never ask Docs for more than this many revisions at once
@@ -61,6 +71,11 @@ async function handle(req: PanelRequest): Promise<unknown> {
       return null;
     case "bc:clear":
       toPage({ type: "clear" });
+      return null;
+    case "bc:sources":
+      return colourSources(req);
+    case "bc:sources-off":
+      toPage({ type: "sources-off" });
       return null;
     case "bc:share":
       return openShare();
@@ -118,6 +133,15 @@ function highlight(req: Extract<PanelRequest, { type: "bc:highlight" }>): Promis
     // Searching a long Doc scrolls through it a screen at a time; give up well before the panel would.
     setTimeout(() => waiting.delete(id) && resolve({ found: false, reason: "missing" }), 12_000);
   });
+}
+
+function colourSources(req: Extract<PanelRequest, { type: "bc:sources" }>): SourcesResult {
+  if (document.documentElement.dataset.breadcrumbPainted !== "1") return { shown: false, reason: "reload" };
+  toPage({ type: "sources", docsTab: req.docsTab, text: req.text, parts: req.parts });
+  // "t.0" is the first Docs tab, which a URL without ?tab= also shows.
+  const shown = new URL(location.href).searchParams.get("tab") ?? "t.0";
+  if (req.docsTab && req.docsTab !== shown) return { shown: false, reason: "other-tab" };
+  return { shown: true };
 }
 
 window.addEventListener("message", (e) => {

@@ -10,3 +10,4 @@ export * from "./WritingDays";
 export * from "./DraftGrowth";
 export * from "./landmarks";
 export * from "./Replay";
+export * from "./sourceText";

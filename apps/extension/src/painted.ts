@@ -11,6 +11,7 @@
 
 import { emptyMap, learn, meetingHeight, type LineHeight, type ScreenMap } from "./meeting";
 import { matchPassage } from "./passageMatch";
+import { alignLines, docText, lineLetters, untypedPieces, type DocSource, type DocText } from "./docColours";
 
 interface Run {
   text: string;
@@ -58,7 +59,9 @@ type PageRequest =
       landmarks?: { key: string; at: number }[];
     }
   | { type: "line"; at: LineHeight }
-  | { type: "clear" };
+  | { type: "clear" }
+  | { type: "sources"; docsTab: string | null; text: string; parts: Part[] }
+  | { type: "sources-off" };
 
 const TILE = "kix-canvas-tile-content";
 // Tells content.ts this script is running. A Doc opened before Breadcrumb was installed or updated doesn't have it.
@@ -99,6 +102,7 @@ proto.fillText = function (this: CanvasRenderingContext2D, text: string, x: numb
       if (!list) runs.set(canvas, (list = []));
       list.push({ text: String(text), font: this.font, x0: t.a * x + t.c * y + t.e, y0: t.b * x + t.d * y + t.f, x1: t.a * (x + w) + t.c * y + t.e });
       if (active) schedule();
+      if (colouring) scheduleColours();
     }
   } catch {
     /* never get in Docs' way */
@@ -445,6 +449,91 @@ function schedule(): void {
 addEventListener("scroll", schedule, true);
 addEventListener("resize", schedule);
 
+// ---------------------------------------------------------------------------
+// Colour the whole Doc by where its text came from
+// ---------------------------------------------------------------------------
+
+/**
+ * While the panel's switch is on, every painted line that is in the text gets its pieces that weren't typed tinted
+ * and underlined, as in the report: solid for a paste seen here, dashed for text added all at once, dotted for the
+ * rest. Typed text stays plain. It is redrawn as Docs repaints and scrolls, and it stays until the switch goes off.
+ */
+interface Colouring {
+  docsTab: string | null;
+  doc: DocText;
+  layer: HTMLElement;
+  frame: number;
+}
+let colouring: Colouring | null = null;
+
+const UNDERLINE: Record<DocSource, string> = { "paste-external": "solid", block: "dashed", annotated: "dotted", other: "dotted" };
+
+function startColours(docsTab: string | null, text: string, parts: readonly Part[]): void {
+  const doc = docText(text, parts);
+  if (colouring) {
+    colouring.docsTab = docsTab;
+    colouring.doc = doc;
+  } else {
+    const layer = document.createElement("div");
+    layer.setAttribute("data-breadcrumb", "sources");
+    layer.setAttribute("aria-hidden", "true");
+    // Under the highlight of a single passage, which stays the one in front.
+    layer.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483645";
+    document.documentElement.appendChild(layer);
+    colouring = { docsTab, doc, layer, frame: 0 };
+  }
+  scheduleColours();
+}
+
+function stopColours(): void {
+  if (!colouring) return;
+  cancelAnimationFrame(colouring.frame);
+  colouring.layer.remove();
+  colouring = null;
+}
+
+function scheduleColours(): void {
+  if (!colouring || colouring.frame) return;
+  colouring.frame = requestAnimationFrame(() => {
+    if (!colouring) return;
+    colouring.frame = 0;
+    drawColours(colouring);
+  });
+}
+
+function drawColours(c: Colouring): void {
+  const rects: Rect[] = [];
+  // The panel follows the Docs tab shown in the page, but a moment can pass between the reader switching tabs and the
+  // panel sending the new tab's text: colour nothing in a tab whose text this isn't.
+  if (showsTab(c.docsTab)) {
+    const lines = paintedLines();
+    const letters = lines.map((l) => lineLetters(l.text));
+    const starts = alignLines(
+      c.doc,
+      letters.map((l) => l.norm),
+    );
+    starts.forEach((start, li) => {
+      if (start < 0) return;
+      const { norm, at } = letters[li]!;
+      for (const p of untypedPieces(c.doc, start, norm.length)) {
+        for (const r of rectsFor(lines, [li, at[p.a]!], [li, at[p.b - 1]!])) rects.push({ ...r, source: p.source });
+      }
+    });
+  }
+  const marks = c.layer.children;
+  while (marks.length > rects.length) c.layer.lastChild!.remove();
+  rects.forEach((r, i) => {
+    const mark = (marks[i] as HTMLElement | undefined) ?? c.layer.appendChild(document.createElement("div"));
+    const { line, tint } = SOURCES[r.source ?? "other"];
+    mark.style.cssText = `position:fixed;box-sizing:border-box;left:${r.left - 1}px;top:${r.top}px;width:${r.width + 2}px;height:${r.height}px;background:${tint};border-bottom:2px ${UNDERLINE[r.source as DocSource] ?? "dotted"} ${line}`;
+  });
+}
+
+addEventListener("scroll", scheduleColours, true);
+addEventListener("resize", scheduleColours);
+// Switching Docs tabs changes the URL without loading a new page.
+addEventListener("popstate", scheduleColours);
+
 function clear(notify: boolean): void {
   if (!active) return;
   cancelAnimationFrame(active.frame);
@@ -479,6 +568,8 @@ async function handle(req: PageRequest): Promise<void> {
     }
     return;
   }
+  if (req.type === "sources") return startColours(req.docsTab, req.text, req.parts);
+  if (req.type === "sources-off") return stopColours();
   const mine = ++latest;
   clear(false);
   if (req.type === "clear") return;

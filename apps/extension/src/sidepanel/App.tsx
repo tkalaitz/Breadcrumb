@@ -38,6 +38,7 @@ import {
   sweepImports,
 } from "./store";
 import { usePointer } from "./pointer";
+import { useDocColours } from "./colours";
 import { GOOGLE_CLIENT_ID } from "../comments/google";
 import { Tour } from "./Tour";
 import { TOUR } from "./tourSteps";
@@ -236,6 +237,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
   const editing = annotating?.existing ? comments.byId.get(annotating.existing.id) : undefined;
   const lockedBy = editing && !editing.mine ? editing.author : undefined;
   const pointer = usePointer(bridge, view.tabId, tab?.id ?? null);
+  const colourDoc = useDocColours(bridge, view.tabId, tab?.id ?? null);
   // The analysis runs in a background worker, so the panel stays responsive while a long Doc is worked out.
   const analyzer = useMemo(() => new Analyzer(), []);
   useEffect(() => () => analyzer.dispose(), [analyzer]);
@@ -344,6 +346,7 @@ function DocView({ view, bridge, onRetry }: { view: Extract<View, { kind: "doc" 
           annotations={annotations}
           about={about(state.usedSignals.length)}
           locate={pointer.locate}
+          colourDoc={colourDoc}
           onAnnotate={setAnnotating}
           commentAuthor={(id) => comments.byId.get(id)?.author}
         >

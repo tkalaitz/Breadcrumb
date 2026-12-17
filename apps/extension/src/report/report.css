@@ -287,6 +287,65 @@ html.report .logo-light {
     color: #5c5c5c;
   }
 }
+/* ---------- the text, coloured by source ---------- */
+.report-source-text {
+  break-before: page;
+}
+.source-text-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.source-text {
+  font-family: var(--font-prose);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.source-text p {
+  margin: 0 0 8px;
+}
+.source-text h3 {
+  margin: 14px 0 6px;
+  font-size: 15px;
+  break-after: avoid;
+}
+.source-text .source-text-title {
+  font-size: 18px;
+}
+/* Colour and an underline style: solid for a paste seen here, dashed for text added all at once, dotted for the rest. */
+.source-mark {
+  color: inherit;
+  padding: 0 1px;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.mark-paste-external {
+  background: var(--seg-paste-external);
+  text-decoration-style: solid;
+  text-decoration-color: var(--seg-paste-edge);
+}
+.mark-block {
+  background: var(--seg-block);
+  text-decoration-style: dashed;
+  text-decoration-color: var(--seg-paste-edge);
+}
+.mark-annotated {
+  background: var(--seg-annotated);
+  text-decoration-style: dotted;
+  text-decoration-color: var(--seg-annotated-edge);
+}
+.mark-other {
+  background: var(--seg-other);
+  text-decoration-style: dotted;
+  text-decoration-color: var(--seg-other-edge);
+}
 @media print {
   html.report,
   html.report body {
